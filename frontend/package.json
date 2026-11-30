@@ -1,0 +1,23 @@
+{
+  "name": "smarthome-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@mdi/font": "^7.4.47",
+    "chart.js": "^4.6.2",
+    "leaflet": "^1.9.4",
+    "vue": "^3.4.31",
+    "vue-chartjs": "^5.3.7",
+    "vue-router": "^4.4.0",
+    "vuetify": "^3.6.12"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.5",
+    "vite": "^5.3.3"
+  }
+}

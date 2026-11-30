@@ -1,0 +1,177 @@
+<script setup>
+import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { get, put, post, del, session, auth } from '../api.js';
+import { ROLE, dateTime, ago, CHANNEL } from '../lib/format.js';
+import { toast } from '../lib/toast.js';
+import { enablePush, disablePush, currentSubscription, pushSupported } from '../lib/push.js';
+import { canInstall, installed, isIOS, promptInstall } from '../lib/install.js';
+import PageHead from '../components/PageHead.vue';
+
+const me = ref({ name: '', phone: '' });
+const pw = ref({ current: '', next: '', confirm: '' });
+const pinForm = ref({ password: '', pin: '' });
+// PDPA
+const cons = ref(null); const myReq = ref([]); const delDlg = ref(false); const delReason = ref('');
+async function loadPrivacy() { try { [cons.value, myReq.value] = await Promise.all([get('/me/consents'), get('/me/data-requests')]); } catch { /* ไม่บล็อกหน้า */ } }
+async function setLocation(v) { try { cons.value = await post('/me/consents', { location: !!v }); toast.ok(v ? 'ยินยอมการใช้ตำแหน่งแล้ว' : 'ถอนความยินยอมการใช้ตำแหน่งแล้ว'); } catch (e) { toast.err(e); await loadPrivacy(); } }
+async function downloadMyData() {
+  try {
+    const r = await fetch('/api/me/data-export', { headers: { Authorization: `Bearer ${session.token}` } });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'ดาวน์โหลดไม่สำเร็จ');
+    const url = URL.createObjectURL(await r.blob()); const a = document.createElement('a'); a.href = url; a.download = 'my-data.json'; a.click(); URL.revokeObjectURL(url);
+  } catch (e) { toast.err(e); }
+}
+async function requestDelete() { busy.value = 'del'; try { await post('/me/deletion-request', { reason: delReason.value }); delDlg.value = false; delReason.value = ''; toast.ok('ส่งคำขอลบข้อมูลแล้ว — ผู้ดูแลจะดำเนินการภายใน 30 วัน'); await loadPrivacy(); } catch (e) { toast.err(e); } finally { busy.value = ''; } }
+const REQ_ST = { pending: ['รอดำเนินการ', 'warning'], done: ['ดำเนินการแล้ว', 'success'], rejected: ['ปฏิเสธ', 'grey'] };
+const pinOk = (v) => /^[0-9]{6}$/.test(v || '');
+const ch = ref(null);
+const link = ref(null);
+const thisDevice = ref(false);
+const busy = ref('');
+const testResult = ref(null);
+let poll;
+
+async function load() {
+  me.value = await get('/me');
+  ch.value = await get('/me/channels');
+  thisDevice.value = !!(await currentSubscription().catch(() => null));
+}
+async function saveMe() { busy.value = 'me'; try { const u = await put('/me', { name: me.value.name, phone: me.value.phone }); session.setUser(u); toast.ok('บันทึกข้อมูลแล้ว'); } catch (e) { toast.err(e); } finally { busy.value = ''; } }
+async function savePin() {
+  busy.value = 'pin';
+  try {
+    await post('/me/pin', { pin: pinForm.value.pin, password: pinForm.value.password });
+    session.setUser({ has_pin: true });
+    localStorage.setItem('sh-pin-user', JSON.stringify({ email: auth.user.email, name: auth.user.name }));
+    pinForm.value = { password: '', pin: '' };
+    toast.ok('ตั้ง PIN แล้ว — ครั้งต่อไปเข้าสู่ระบบด้วย PIN ได้เลย');
+  } catch (e) { toast.err(e); } finally { busy.value = ''; }
+}
+async function changePw() {
+  if (pw.value.next !== pw.value.confirm) return toast.err('รหัสผ่านใหม่ไม่ตรงกัน');
+  busy.value = 'pw';
+  try { await post('/me/password', { current: pw.value.current, next: pw.value.next }); session.setUser({ must_change_password: false }); pw.value = { current: '', next: '', confirm: '' }; toast.ok('เปลี่ยนรหัสผ่านแล้ว'); }
+  catch (e) { toast.err(e); } finally { busy.value = ''; }
+}
+async function lineCode() {
+  busy.value = 'line';
+  try {
+    link.value = await post('/me/line/link-code');
+    clearInterval(poll);
+    poll = setInterval(async () => { ch.value = await get('/me/channels'); if (ch.value.line.linked) { clearInterval(poll); link.value = null; toast.ok('เชื่อม LINE สำเร็จ'); } }, 4000);
+  } catch (e) { toast.err(e); } finally { busy.value = ''; }
+}
+async function lineUnlink() { await del('/me/line'); await load(); toast.ok('ยกเลิกการเชื่อม LINE แล้ว'); }
+async function pushOn() { busy.value = 'push'; try { await enablePush(ch.value.push.publicKey); await load(); toast.ok('เปิดแจ้งเตือนบนอุปกรณ์นี้แล้ว'); } catch (e) { toast.err(e); } finally { busy.value = ''; } }
+async function pushOff() { busy.value = 'push'; try { await disablePush(); await load(); toast.ok('ปิดแจ้งเตือนบนอุปกรณ์นี้แล้ว'); } catch (e) { toast.err(e); } finally { busy.value = ''; } }
+async function test() { busy.value = 'test'; try { testResult.value = (await post('/me/notifications/test')).deliveries; } catch (e) { toast.err(e); } finally { busy.value = ''; } }
+const deviceName = (ua) => (/iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'อุปกรณ์') + (/Edg\//.test(ua) ? ' · Edge' : /Chrome/.test(ua) ? ' · Chrome' : /Firefox/.test(ua) ? ' · Firefox' : /Safari/.test(ua) ? ' · Safari' : '');
+onMounted(() => { load(); loadPrivacy(); });
+onBeforeUnmount(() => clearInterval(poll));
+</script>
+
+<template>
+  <PageHead title="บัญชีและช่องทางแจ้งเตือน" :sub="`${auth.user?.email} · ${ROLE[auth.user?.platform_role]}`" />
+  <v-row>
+    <v-col cols="12" lg="6">
+      <v-card class="pa-5 mb-4">
+        <div class="section-title"><v-icon icon="mdi-chat" color="success" />LINE</div>
+        <template v-if="ch && !ch.line.available">
+          <v-alert type="info" variant="tonal" density="compact">ผู้ดูแลระบบยังไม่ได้ตั้งค่า LINE Official Account (เมนู ระบบแจ้งเตือน)</v-alert>
+        </template>
+        <template v-else-if="ch?.line.linked">
+          <div class="d-flex align-center ga-3">
+            <v-avatar color="success" variant="tonal"><v-icon icon="mdi-check" /></v-avatar>
+            <div class="mr-auto"><div class="font-weight-bold">เชื่อมแล้ว{{ ch.line.displayName ? ` · ${ch.line.displayName}` : '' }}</div><div class="text-caption" style="opacity:.6">ตั้งแต่ {{ dateTime(ch.line.linkedAt) }}</div></div>
+            <v-btn variant="text" color="error" @click="lineUnlink">ยกเลิกการเชื่อม</v-btn>
+          </div>
+        </template>
+        <template v-else-if="ch">
+          <div class="text-body-2 mb-3" style="opacity:.8">รับแจ้งเตือนทาง LINE: เพิ่มเพื่อนบัญชีทางการ แล้วส่งรหัส 6 หลักในแชต</div>
+          <div v-if="link" class="d-flex align-center ga-4 pa-4 mb-3" style="background:rgba(255,255,255,.05);border-radius:14px">
+            <div><div class="text-caption" style="opacity:.6">รหัสของคุณ (หมดอายุใน 15 นาที)</div><div class="text-h4 font-weight-black" style="letter-spacing:6px">{{ link.code }}</div></div>
+            <v-spacer />
+            <v-btn v-if="link.addFriendUrl" :href="link.addFriendUrl" target="_blank" rel="noopener" color="success" variant="flat" prepend-icon="mdi-account-plus">เพิ่มเพื่อน {{ link.basicId }}</v-btn>
+          </div>
+          <v-btn color="success" variant="tonal" prepend-icon="mdi-link-variant" :loading="busy === 'line'" @click="lineCode">{{ link ? 'ขอรหัสใหม่' : 'เชื่อมบัญชี LINE' }}</v-btn>
+        </template>
+      </v-card>
+
+      <v-card class="pa-5 mb-4">
+        <div class="section-title"><v-icon icon="mdi-cellphone-message" color="info" />Web Push (มือถือ/คอมพิวเตอร์)</div>
+        <v-alert v-if="!pushSupported()" type="warning" variant="tonal" density="compact" class="mb-3">เบราว์เซอร์นี้ใช้ Web Push ไม่ได้ — ต้องเปิดผ่าน https หรือ localhost (iPhone ต้อง "เพิ่มไปยังหน้าจอโฮม" ก่อน)</v-alert>
+        <div class="d-flex align-center ga-3 mb-3">
+          <div class="mr-auto"><div class="font-weight-bold">อุปกรณ์นี้</div><div class="text-caption" style="opacity:.6">{{ thisDevice ? 'เปิดรับแจ้งเตือนอยู่' : 'ยังไม่ได้เปิด' }}</div></div>
+          <v-btn v-if="!thisDevice" color="info" variant="tonal" :disabled="!pushSupported() || !ch?.push.available" :loading="busy === 'push'" @click="pushOn">เปิดแจ้งเตือน</v-btn>
+          <v-btn v-else variant="text" :loading="busy === 'push'" @click="pushOff">ปิดบนอุปกรณ์นี้</v-btn>
+        </div>
+        <v-list v-if="ch?.push.devices.length" density="compact" bg-color="transparent">
+          <v-list-subheader>อุปกรณ์ที่ลงทะเบียน</v-list-subheader>
+          <v-list-item v-for="d in ch.push.devices" :key="d.id" prepend-icon="mdi-devices" :title="deviceName(d.user_agent || '')" :subtitle="`เพิ่มเมื่อ ${dateTime(d.created_at)}${d.last_ok_at ? ` · ส่งล่าสุด ${ago(d.last_ok_at)}` : ''}`" />
+        </v-list>
+      </v-card>
+
+      <v-card class="pa-5">
+        <div class="section-title"><v-icon icon="mdi-bell-check" color="primary" />ทดสอบการแจ้งเตือน</div>
+        <div class="text-body-2 mb-3" style="opacity:.75">ส่งข้อความทดสอบถึงตัวคุณทุกช่องทาง · ตั้งค่าว่าจะรับเหตุการณ์ไหนได้ที่หน้าบ้านแต่ละหลัง เมนู "การแจ้งเตือน"</div>
+        <v-btn color="primary" variant="elevated" prepend-icon="mdi-send" :loading="busy === 'test'" @click="test">ส่งทดสอบ</v-btn>
+        <div v-if="testResult" class="d-flex flex-wrap ga-2 mt-3">
+          <v-chip color="success" variant="tonal" prepend-icon="mdi-bell">ในแอป: ส่งแล้ว</v-chip>
+          <v-chip v-for="d in testResult" :key="d.channel" :color="d.ok ? 'success' : 'error'" variant="tonal" :prepend-icon="CHANNEL[d.channel]?.[1]">{{ CHANNEL[d.channel]?.[0] }}: {{ d.ok ? 'ส่งแล้ว' : d.error }}</v-chip>
+        </div>
+      </v-card>
+    </v-col>
+
+    <v-col cols="12" lg="6">
+      <v-card class="pa-5 mb-4">
+        <div class="section-title"><v-icon icon="mdi-account" color="primary" />ข้อมูลส่วนตัว</div>
+        <div class="d-flex flex-column ga-3">
+          <v-text-field v-model="me.name" label="ชื่อ-นามสกุล" />
+          <v-text-field v-model="me.phone" label="เบอร์โทร" />
+          <v-text-field :model-value="me.email" label="อีเมล" disabled />
+        </div>
+        <v-btn class="mt-4" color="primary" variant="tonal" :loading="busy === 'me'" @click="saveMe">บันทึก</v-btn>
+      </v-card>
+      <v-card class="pa-5 mb-4">
+        <div class="section-title"><v-icon icon="mdi-cellphone-arrow-down" color="primary" />ติดตั้งแอปบนมือถือ / คอมพิวเตอร์</div>
+        <div v-if="installed" class="text-body-2"><v-icon icon="mdi-check-circle" color="success" size="18" /> กำลังใช้งานในโหมดแอปอยู่แล้ว</div>
+        <template v-else>
+          <p class="text-body-2 mb-3" style="opacity:.8">ติดตั้งไว้บนหน้าจอหลักเพื่อเปิดเร็ว เต็มจอ ใช้ได้ทั้ง Android, iPhone/iPad และคอมพิวเตอร์ (ไม่ต้องผ่านสโตร์) และรับแจ้งเตือนได้ดีขึ้น</p>
+          <v-btn v-if="canInstall" color="primary" variant="elevated" prepend-icon="mdi-download" @click="promptInstall">ติดตั้งแอป</v-btn>
+          <div v-else-if="isIOS()" class="text-body-2"><b>iPhone / iPad:</b> เปิดเว็บนี้ใน <b>Safari</b> → แตะปุ่มแชร์ <v-icon icon="mdi-export-variant" size="16" /> → เลือก <b>เพิ่มลงในหน้าจอโฮม</b></div>
+          <div v-else class="text-body-2" style="opacity:.8"><b>Android / Chrome / Edge:</b> เปิดเมนูของเบราว์เซอร์ (⋮) แล้วเลือก <b>ติดตั้งแอป</b> หรือ <b>เพิ่มลงในหน้าจอหลัก</b> (ต้องเปิดผ่าน https)</div>
+        </template>
+      </v-card>
+      <v-card class="pa-5 mb-4">
+        <div class="section-title"><v-icon icon="mdi-shield-account-outline" color="primary" />ความเป็นส่วนตัวและข้อมูลของฉัน</div>
+        <v-switch v-if="cons" :model-value="cons.location" color="primary" hide-details density="compact" label="ยินยอมให้ใช้ตำแหน่งจากมือถือ (Geofence)" @update:model-value="setLocation" />
+        <div class="text-caption mb-3" style="opacity:.65">ปิดแล้วระบบจะไม่รับตำแหน่งของคุณ และไม่เปิด-ปิดโหมดบ้านอัตโนมัติจากการเดินทางของคุณ</div>
+        <div class="d-flex flex-wrap ga-2">
+          <v-btn variant="tonal" prepend-icon="mdi-file-document-outline" href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</v-btn>
+          <v-btn variant="tonal" prepend-icon="mdi-download" @click="downloadMyData">ดาวน์โหลดข้อมูลของฉัน</v-btn>
+          <v-btn variant="tonal" color="error" prepend-icon="mdi-account-remove-outline" :disabled="myReq.some((r) => r.status === 'pending')" @click="delDlg = true">ขอลบบัญชีและข้อมูล</v-btn>
+        </div>
+        <div v-for="r in myReq.slice(0, 3)" :key="r.id" class="text-caption mt-3">คำขอลบเมื่อ {{ dateTime(r.created_at) }} <v-chip size="x-small" variant="tonal" :color="REQ_ST[r.status][1]">{{ REQ_ST[r.status][0] }}</v-chip><span v-if="r.result_note"> · {{ r.result_note }}</span></div>
+      </v-card>
+      <v-dialog v-model="delDlg" max-width="460"><v-card class="pa-5"><div class="text-h6 font-weight-bold mb-2">ขอลบบัญชีและข้อมูล</div><p class="text-body-2" style="opacity:.8">ผู้ดูแลจะตรวจสอบและล้างข้อมูลส่วนบุคคลของคุณภายใน 30 วัน บัญชีจะถูกปิดและเข้าสู่ระบบไม่ได้อีก (เจ้าของบ้านที่ยังมีสมาชิกอื่นต้องโอนสิทธิ์เจ้าของก่อน)</p><v-textarea v-model="delReason" label="เหตุผล (ไม่บังคับ)" rows="2" /><div class="d-flex justify-end ga-2"><v-btn variant="text" @click="delDlg = false">ยกเลิก</v-btn><v-btn color="error" variant="elevated" :loading="busy === 'del'" @click="requestDelete">ส่งคำขอลบ</v-btn></div></v-card></v-dialog>
+      <v-card class="pa-5 mb-4">
+        <div class="section-title"><v-icon icon="mdi-dialpad" color="primary" />PIN เข้าสู่ระบบ {{ auth.user?.has_pin ? '(ตั้งไว้แล้ว)' : '(ยังไม่ได้ตั้ง)' }}</div>
+        <div class="text-caption mb-3" style="opacity:.7">PIN 6 หลักใช้เข้าสู่ระบบครั้งต่อไปบนอุปกรณ์นี้ แทนการกรอกอีเมลและรหัสผ่าน</div>
+        <div class="d-flex flex-column ga-3">
+          <v-text-field v-model="pinForm.password" label="รหัสผ่านปัจจุบัน (เพื่อยืนยัน)" type="password" autocomplete="current-password" />
+          <v-text-field v-model="pinForm.pin" label="PIN ใหม่ (ตัวเลข 6 หลัก)" inputmode="numeric" maxlength="6" :rules="[(v) => !v || pinOk(v) || 'ต้องเป็นตัวเลข 6 หลัก']" autocomplete="off" />
+        </div>
+        <v-btn class="mt-4" color="primary" variant="tonal" :loading="busy === 'pin'" :disabled="!pinForm.password || !pinOk(pinForm.pin)" @click="savePin">{{ auth.user?.has_pin ? 'เปลี่ยน PIN' : 'ตั้ง PIN' }}</v-btn>
+      </v-card>
+      <v-card class="pa-5">
+        <div class="section-title"><v-icon icon="mdi-lock-reset" color="primary" />เปลี่ยนรหัสผ่าน</div>
+        <div class="d-flex flex-column ga-3">
+          <v-text-field v-model="pw.current" label="รหัสผ่านปัจจุบัน" type="password" autocomplete="current-password" />
+          <v-text-field v-model="pw.next" label="รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)" type="password" autocomplete="new-password" />
+          <v-text-field v-model="pw.confirm" label="ยืนยันรหัสผ่านใหม่" type="password" autocomplete="new-password" />
+        </div>
+        <v-btn class="mt-4" color="primary" variant="tonal" :loading="busy === 'pw'" :disabled="!pw.current || pw.next.length < 8" @click="changePw">เปลี่ยนรหัสผ่าน</v-btn>
+      </v-card>
+    </v-col>
+  </v-row>
+</template>

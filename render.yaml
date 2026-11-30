@@ -1,0 +1,40 @@
+# Render Blueprint — New + > Blueprint แล้วเลือก repo ที่มีไฟล์นี้
+# หมายเหตุ: MONGO_URL ต้องกรอกเอง (Render ไม่มี MongoDB ในตัว แนะนำ MongoDB Atlas แพ็กเกจฟรี)
+databases:
+  - name: smarthome-db
+    plan: free
+    databaseName: smarthome
+
+services:
+  - type: web
+    name: smarthome
+    runtime: node
+    plan: free
+    buildCommand: npm run setup
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PG_URL
+        fromDatabase:
+          name: smarthome-db
+          property: connectionString
+      - key: PG_SSL
+        value: "1"
+      - key: MONGO_URL
+        sync: false
+      - key: EMBEDDED_MONGO
+        value: "0"
+      - key: ADMIN_EMAIL
+        value: admin@smarthome.local
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SEED_DEMO
+        value: "1"
+      - key: PUBLIC_URL
+        sync: false
