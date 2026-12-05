@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useHouseStore } from '@/stores/house';
+import { useThemeStore } from '@/stores/theme';
+import { useTheme } from 'vuetify';
 import { api } from '@/services/features.service';
 import type { NotifPrefs } from '@/types';
 
 // ตั้งค่าการแจ้งเตือนของฉันในบ้านนี้ (ใช้ API เดิมของระบบ — ตั้งแยกได้ทีละคน)
 const house = useHouseStore();
+const themeStore = useThemeStore();
+const vTheme = useTheme();
+const setTheme = (light: boolean | null) => { if (!!light !== themeStore.light) themeStore.toggle(vTheme as unknown as { global: { name: { value: string } } }); };
 const prefs = ref<NotifPrefs | null>(null);
 const off = ref<string[]>([]);
 const quiet = ref(false);
@@ -59,6 +64,13 @@ onMounted(load);
       <v-btn to="/profile" variant="tonal" prepend-icon="mdi-shield-account-outline">PIN และความเป็นส่วนตัว</v-btn>
     </div>
 
+    <div class="glass pa-4 mb-3">
+      <div class="row">
+        <span><v-icon class="mr-1">{{ themeStore.light ? 'mdi-white-balance-sunny' : 'mdi-weather-night' }}</v-icon> ธีมสว่าง</span>
+        <v-switch :model-value="themeStore.light" color="accent" inset hide-details density="compact" aria-label="ธีมสว่าง" @update:model-value="setTheme" />
+      </div>
+    </div>
+
     <div class="glass pa-4">
       <div class="st"><v-icon>mdi-bell-cog-outline</v-icon> การแจ้งเตือนของฉัน</div>
       <div v-if="loading" class="text-center py-6"><v-progress-circular indeterminate color="secondary" /></div>
@@ -102,8 +114,8 @@ onMounted(load);
 .links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .st { font-weight: 700; font-size: 17px; display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .lbl { font-size: 13px; color: var(--secondary); font-weight: 600; margin: 14px 0 4px; }
-.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-bottom: 1px solid rgba(169, 155, 232, 0.1); }
-.crit { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: rgba(255, 122, 138, 0.2); color: #ffb0ba; }
-.time { background: rgba(23, 21, 46, 0.6); color: #fff; color-scheme: dark; border: 1px solid rgba(169, 155, 232, 0.35); border-radius: 10px; padding: 8px 10px; font: inherit; }
-.err { color: #ff9aa6; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-bottom: 1px solid rgba(var(--brand2-rgb), 0.1); }
+.crit { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: rgba(255, 122, 138, 0.2); color: var(--bad-text); }
+.time { background: rgba(var(--panel-rgb), 0.6); color: var(--text); color-scheme: dark; border: 1px solid rgba(var(--brand2-rgb), 0.35); border-radius: 10px; padding: 8px 10px; font: inherit; }
+.err { color: var(--bad-text); }
 </style>

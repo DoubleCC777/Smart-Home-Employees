@@ -33,11 +33,11 @@ function open(id: string) { house.selectRoom(id); router.push('/'); }
 <style scoped>
 .h { font-size: 24px; margin: 0 0 14px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
-.card { text-align: left; padding: 16px; color: #fff; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: transform 0.2s; }
+.card { text-align: left; padding: 16px; color: var(--text); font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: transform 0.2s; }
 .card:hover { transform: translateY(-3px); }
 .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.ic { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: linear-gradient(135deg, #a99be8, #7565b5); color: #17152e; }
-.floor { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: rgba(117, 101, 181, 0.3); }
+.ic { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #17152e; }
+.floor { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: rgba(var(--brand-rgb), 0.3); }
 .name { font-size: 18px; font-weight: 700; }
 .meta { font-size: 13px; }
 .row { display: flex; gap: 12px; margin-top: 8px; font-size: 14px; }

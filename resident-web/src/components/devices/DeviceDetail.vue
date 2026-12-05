@@ -80,15 +80,15 @@ const controllable = computed(() => ['light', 'ac', 'curtain', 'plug'].includes(
 <style scoped>
 .head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .title { font-size: 20px; font-weight: 700; line-height: 1.25; }
-.big-ic { width: 52px; height: 52px; flex: none; border-radius: 16px; display: grid; place-items: center; background: rgba(117, 101, 181, 0.3); }
-.big-ic.on { background: linear-gradient(135deg, #a99be8, #7565b5); color: #17152e; box-shadow: 0 0 20px rgba(169, 155, 232, 0.6); }
-.status { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: rgba(127, 224, 176, 0.14); color: #a8f0cc; font-size: 13px; }
-.status.off { background: rgba(255, 122, 138, 0.14); color: #ffb0ba; }
+.big-ic { width: 52px; height: 52px; flex: none; border-radius: 16px; display: grid; place-items: center; background: rgba(var(--brand-rgb), 0.3); }
+.big-ic.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #17152e; box-shadow: 0 0 20px rgba(var(--brand2-rgb), 0.6); }
+.status { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: rgba(127, 224, 176, 0.14); color: var(--ok-text); font-size: 13px; }
+.status.off { background: rgba(255, 122, 138, 0.14); color: var(--bad-text); }
 .big-state { font-size: 28px; font-weight: 700; margin: 16px 0 8px; }
-.props { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: rgba(117, 101, 181, 0.14); }
+.props { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: rgba(var(--brand-rgb), 0.14); }
 .prop { display: flex; justify-content: space-between; align-items: center; }
-.swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.4); }
-.note { display: flex; gap: 8px; margin-top: 14px; padding: 10px 12px; border-radius: 14px; font-size: 13px; background: rgba(141, 216, 232, 0.1); color: #c4eef6; }
+.swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(var(--text-rgb), 0.4); }
+.note { display: flex; gap: 8px; margin-top: 14px; padding: 10px 12px; border-radius: 14px; font-size: 13px; background: rgba(141, 216, 232, 0.1); color: var(--info-text); }
 .snap { margin-top: 14px; border-radius: 16px; overflow: hidden; aspect-ratio: 16 / 10; background: #0f0d22; display: grid; place-items: center; }
 .snap img { width: 100%; height: 100%; object-fit: cover; }
 .no-snap { display: flex; gap: 6px; align-items: center; }

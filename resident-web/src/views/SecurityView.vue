@@ -128,18 +128,18 @@ const detail = (e: SecurityEvent) => {
 .filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
 .list { padding: 6px; }
 .ev { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; }
-.ev + .ev { border-top: 1px solid rgba(169, 155, 232, 0.12); }
+.ev + .ev { border-top: 1px solid rgba(var(--brand2-rgb), 0.12); }
 .ev.acked { opacity: 0.62; }
-.sev { width: 52px; height: 52px; flex: none; border-radius: 14px; display: grid; place-items: center; background: rgba(141, 216, 232, 0.14); color: #8dd8e8; }
-.ev.warning .sev { background: rgba(255, 179, 107, 0.16); color: #ffb36b; }
-.ev.critical .sev { background: rgba(255, 122, 138, 0.18); color: #ff7a8a; }
+.sev { width: 52px; height: 52px; flex: none; border-radius: 14px; display: grid; place-items: center; background: rgba(141, 216, 232, 0.14); color: var(--info-text); }
+.ev.warning .sev { background: rgba(255, 179, 107, 0.16); color: var(--warn-text); }
+.ev.critical .sev { background: rgba(255, 122, 138, 0.18); color: var(--bad-text); }
 .thumb { width: 72px; height: 52px; flex: none; border-radius: 12px; overflow: hidden; padding: 0; border: 0; cursor: pointer; background: #0f0d22; }
 .thumb img, .big { width: 100%; height: 100%; object-fit: cover; display: block; }
 .big { border-radius: 14px; max-height: 70vh; object-fit: contain; }
 .grow { flex: 1; min-width: 0; }
 .t { font-weight: 600; }
 .empty { padding: 36px; text-align: center; }
-.err { color: #ff9aa6; padding: 6px 2px; }
+.err { color: var(--bad-text); padding: 6px 2px; }
 .cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .cam { overflow: hidden; padding: 0; }
 .snap { position: relative; aspect-ratio: 16 / 10; background: #0f0d22; display: grid; place-items: center; }
@@ -147,5 +147,5 @@ const detail = (e: SecurityEvent) => {
 .no { display: flex; gap: 6px; align-items: center; }
 .badge { position: absolute; top: 8px; left: 8px; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: rgba(127, 224, 176, 0.9); color: #10261b; font-weight: 600; }
 .badge.offline { background: rgba(255, 122, 138, 0.9); color: #2b0d12; }
-:deep(.chip-on) { background: linear-gradient(135deg, #a99be8, #7565b5) !important; color: #17152e !important; }
+:deep(.chip-on) { background: linear-gradient(135deg, var(--brand-2), var(--brand)) !important; color: #17152e !important; }
 </style>

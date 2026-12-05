@@ -315,7 +315,7 @@ onBeforeUnmount(() => { window.clearInterval(timer); stopPolling(); document.rem
           <form v-if="step === 'phone'" key="phone" class="step" @submit.prevent="submitPhone">
             <div class="hero">
               <svg viewBox="0 0 120 90" class="house-art" aria-hidden="true">
-                <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#a99be8" /><stop offset="1" stop-color="#7565b5" /></linearGradient></defs>
+                <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#ffa45c" /><stop offset="1" stop-color="#ff6b35" /></linearGradient></defs>
                 <path d="M20 46 60 18l40 28v34a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4Z" fill="url(#g1)" opacity=".9" />
                 <rect x="50" y="56" width="20" height="28" rx="3" fill="#17152e" />
                 <rect x="30" y="52" width="13" height="12" rx="2" fill="#ffb36b" />
@@ -448,31 +448,31 @@ onBeforeUnmount(() => { window.clearInterval(timer); stopPolling(); document.rem
 .login { min-height: 100dvh; display: grid; place-items: center; padding: 20px 16px calc(20px + var(--safe-bottom)); }
 .wrap { position: relative; z-index: 1; width: 100%; max-width: 440px; }
 .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-.logo { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(135deg, #a99be8, #7565b5); box-shadow: 0 10px 30px -8px rgba(117, 101, 181, 0.9); }
+.logo { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(135deg, var(--brand-2), var(--brand)); box-shadow: 0 10px 30px -8px rgba(var(--brand-rgb), 0.9); }
 .brand-name { font-size: 22px; font-weight: 700; }
 .card { position: relative; padding: 28px 22px 24px; }
 .back { position: absolute; left: 8px; top: 8px; }
 .step { display: flex; flex-direction: column; align-items: stretch; text-align: center; }
 .hero { display: grid; place-items: center; margin: -6px 0 6px; }
-.house-art { width: 120px; filter: drop-shadow(0 10px 24px rgba(117, 101, 181, 0.6)); animation: float 5s ease-in-out infinite; }
+.house-art { width: 120px; filter: drop-shadow(0 10px 24px rgba(var(--brand-rgb), 0.6)); animation: float 5s ease-in-out infinite; }
 .h { font-size: 26px; font-weight: 700; margin: 6px 0 4px; }
 .phone :deep(input) { font-size: 22px; letter-spacing: 1px; text-align: center; }
-.phone :deep(.v-field) { border-radius: 16px; background: rgba(117, 101, 181, 0.16); }
-.err { min-height: 26px; padding-top: 6px; color: #ff9aa6; font-size: 14px; }
-.icon-circle { width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%; display: grid; place-items: center; background: rgba(117, 101, 181, 0.3); box-shadow: 0 0 24px rgba(169, 155, 232, 0.4); }
-.dev-box { margin-top: 12px; padding: 10px 12px; border-radius: 14px; font-size: 14px; background: rgba(255, 179, 107, 0.14); border: 1px dashed rgba(255, 179, 107, 0.6); color: #ffd2a6; }
+.phone :deep(.v-field) { border-radius: 16px; background: rgba(var(--brand-rgb), 0.16); }
+.err { min-height: 26px; padding-top: 6px; color: var(--bad-text); font-size: 14px; }
+.icon-circle { width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%; display: grid; place-items: center; background: rgba(var(--brand-rgb), 0.3); box-shadow: 0 0 24px rgba(var(--brand2-rgb), 0.4); }
+.dev-box { margin-top: 12px; padding: 10px 12px; border-radius: 14px; font-size: 14px; background: rgba(255, 179, 107, 0.14); border: 1px dashed rgba(255, 179, 107, 0.6); color: var(--warn-text); }
 .reg { text-align: left; }
 .rel { display: flex; gap: 8px; margin: 2px 0 6px; }
-.relb { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid rgba(169, 155, 232, 0.35); background: transparent; color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
-.relb.on { background: linear-gradient(135deg, #a99be8, #7565b5); color: #17152e; font-weight: 600; border-color: transparent; }
+.relb { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid rgba(var(--brand2-rgb), 0.35); background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.relb.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #17152e; font-weight: 600; border-color: transparent; }
 .pulse { animation: pulse 2.2s ease-in-out infinite; }
-@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(169, 155, 232, 0.55); } 50% { box-shadow: 0 0 0 14px rgba(169, 155, 232, 0); } }
-.code-box { margin: 14px 0 6px; padding: 14px; border-radius: 18px; background: rgba(23, 21, 46, 0.5); border: 1px solid rgba(141, 216, 232, 0.35); display: flex; flex-direction: column; gap: 8px; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--brand2-rgb), 0.55); } 50% { box-shadow: 0 0 0 14px rgba(var(--brand2-rgb), 0); } }
+.code-box { margin: 14px 0 6px; padding: 14px; border-radius: 18px; background: rgba(var(--panel-rgb), 0.5); border: 1px solid rgba(141, 216, 232, 0.35); display: flex; flex-direction: column; gap: 8px; }
 .code { display: flex; justify-content: center; gap: 10px; }
-.code span { width: 52px; height: 62px; display: grid; place-items: center; border-radius: 14px; font-size: 32px; font-weight: 700; background: rgba(117, 101, 181, 0.28); color: var(--accent); letter-spacing: 0; }
+.code span { width: 52px; height: 62px; display: grid; place-items: center; border-radius: 14px; font-size: 32px; font-weight: 700; background: rgba(var(--brand-rgb), 0.28); color: var(--accent); letter-spacing: 0; }
 .steps-hint { list-style: none; padding: 0; margin: 10px 0 0; text-align: left; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .steps-hint li { display: flex; gap: 8px; align-items: center; }
-.approved { display: inline-flex; align-self: center; align-items: center; padding: 4px 12px; border-radius: 999px; background: rgba(76, 175, 80, 0.16); color: #a5e3a8; font-size: 14px; margin-bottom: 6px; }
+.approved { display: inline-flex; align-self: center; align-items: center; padding: 4px 12px; border-radius: 999px; background: rgba(76, 175, 80, 0.16); color: var(--ok-text); font-size: 14px; margin-bottom: 6px; }
 :deep(.v-otp-input__content) { gap: 8px; padding: 0; max-width: 100%; }
-:deep(.v-otp-input .v-field) { border-radius: 14px; background: rgba(117, 101, 181, 0.18); font-size: 22px; }
+:deep(.v-otp-input .v-field) { border-radius: 14px; background: rgba(var(--brand-rgb), 0.18); font-size: 22px; }
 </style>

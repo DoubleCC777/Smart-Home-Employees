@@ -33,10 +33,10 @@ const { xs } = useDisplay();
 
 <style scoped>
 .legal { display: flex; flex-direction: column; max-height: 100%; height: 100%; border-radius: inherit; }
-.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 18px 12px 10px 20px; border-bottom: 1px solid rgba(169, 155, 232, 0.2); }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 18px 12px 10px 20px; border-bottom: 1px solid rgba(var(--brand2-rgb), 0.2); }
 .t { font-size: 19px; font-weight: 700; }
 .body { flex: 1; overflow-y: auto; padding: 8px 20px 16px; line-height: 1.75; }
 .body h3 { font-size: 16px; color: var(--secondary); margin: 16px 0 6px; }
-.body p { margin: 0 0 8px; color: rgba(255, 255, 255, 0.88); font-size: 15px; }
-.foot { padding: 12px 20px calc(16px + var(--safe-bottom)); border-top: 1px solid rgba(169, 155, 232, 0.2); }
+.body p { margin: 0 0 8px; color: rgba(var(--text-rgb), 0.88); font-size: 15px; }
+.foot { padding: 12px 20px calc(16px + var(--safe-bottom)); border-top: 1px solid rgba(var(--brand2-rgb), 0.2); }
 </style>

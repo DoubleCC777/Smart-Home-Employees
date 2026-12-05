@@ -30,8 +30,8 @@ const editable = computed(() => !!info.value?.editable);
 
 const ROOM_KINDS: [RoomKind, string][] = [['living', 'ห้องนั่งเล่น'], ['dining', 'ห้องรับประทานอาหาร'], ['kitchen', 'ห้องครัว'], ['bedroom', 'ห้องนอน'],
   ['bathroom', 'ห้องน้ำ'], ['hall', 'โถง/บันได'], ['work', 'ห้องทำงาน'], ['garage', 'ที่จอดรถ'], ['other', 'อื่นๆ']];
-const KIND_FILL: Record<string, string> = { living: '#a99be8', dining: '#ffd2a6', kitchen: '#ffb36b', bedroom: '#8b80c9', bathroom: '#8dd8e8', hall: '#c9c3e6', work: '#9be8b0', garage: '#9aa0b8', other: '#d8d1f7' };
-const COLORS = ['#a99be8', '#7565b5', '#8dd8e8', '#ffb36b', '#ff8fa3', '#9be8b0', '#eceaf5', '#8b6a52', '#2a2745'];
+const KIND_FILL: Record<string, string> = { living: '#ffa45c', dining: '#ffd2a6', kitchen: '#ffb36b', bedroom: '#8b80c9', bathroom: '#8dd8e8', hall: '#c9c3e6', work: '#9be8b0', garage: '#9aa0b8', other: '#d8d1f7' };
+const COLORS = ['#ffa45c', '#ff6b35', '#8dd8e8', '#ffb36b', '#ff8fa3', '#9be8b0', '#eceaf5', '#8b6a52', '#2a2745'];
 
 // ---------- ย้อนกลับ / ทำซ้ำ
 const past: string[] = [];
@@ -365,7 +365,7 @@ const devColor: Record<string, string> = { light: '#ffd66b', ac: '#8dd8e8', curt
       <div v-show="mdAndUp || view === 'plan'" class="glass plan-card">
         <svg ref="svg" class="plan" :viewBox="viewBox" preserveAspectRatio="xMidYMid meet" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp" @pointerdown="sel = null">
           <defs>
-            <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1" fill="none" stroke="rgba(169,155,232,.18)" stroke-width="0.02" /></pattern>
+            <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1" fill="none" stroke="rgba(var(--brand2-rgb),.18)" stroke-width="0.02" /></pattern>
           </defs>
           <rect :x="-M" :y="-M" :width="draft.footprint.w + M * 2" :height="draft.footprint.d + M * 2" fill="url(#grid)" />
           <rect x="0" y="0" :width="draft.footprint.w" :height="draft.footprint.d" class="house" />
@@ -506,27 +506,27 @@ const devColor: Record<string, string> = { light: '#ffd66b', ac: '#8dd8e8', curt
 .actions { display: flex; align-items: center; gap: 2px; }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .floors { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
-.fl { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(169, 155, 232, 0.35); background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.fl.on { background: linear-gradient(135deg, #a99be8, #7565b5); color: #17152e; font-weight: 700; border-color: transparent; }
+.fl { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(var(--brand2-rgb), 0.35); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.fl.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #17152e; font-weight: 700; border-color: transparent; }
 .stage { display: grid; gap: 12px; }
 .stage.split { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
 .plan-card { padding: 10px; }
 .plan { width: 100%; height: min(64vh, 620px); min-height: 300px; touch-action: none; user-select: none; display: block; }
 .three { padding: 0; overflow: hidden; height: min(64vh, 620px); min-height: 360px; position: relative; }
-.house { fill: rgba(23, 21, 46, 0.35); stroke: #a99be8; stroke-width: 0.08; }
-.front { font-size: 0.35px; fill: rgba(255, 255, 255, 0.6); text-anchor: middle; }
-.ghost { fill: none; stroke: rgba(255, 255, 255, 0.25); stroke-width: 0.03; stroke-dasharray: 0.15 0.12; pointer-events: none; }
-.room { fill-opacity: 0.32; stroke: rgba(255, 255, 255, 0.55); stroke-width: 0.05; cursor: move; }
+.house { fill: rgba(var(--panel-rgb), 0.35); stroke: var(--brand-2); stroke-width: 0.08; }
+.front { font-size: 0.35px; fill: rgba(var(--text-rgb), 0.6); text-anchor: middle; }
+.ghost { fill: none; stroke: rgba(var(--text-rgb), 0.25); stroke-width: 0.03; stroke-dasharray: 0.15 0.12; pointer-events: none; }
+.room { fill-opacity: 0.32; stroke: rgba(var(--text-rgb), 0.55); stroke-width: 0.05; cursor: move; }
 .sel .room { fill-opacity: 0.5; stroke: #8dd8e8; stroke-width: 0.09; }
 .bad .room { stroke: #ff7a8a; fill: #ff7a8a !important; fill-opacity: 0.35; }
 .labels { pointer-events: none; }
-.rname, .rsize { text-anchor: middle; paint-order: stroke; stroke: rgba(23, 21, 46, 0.85); stroke-width: 0.09px; stroke-linejoin: round; }
-.rname { font-size: 0.36px; fill: #fff; font-weight: 700; }
-.rsize { font-size: 0.26px; fill: rgba(255, 255, 255, 0.8); }
+.rname, .rsize { text-anchor: middle; paint-order: stroke; stroke: rgba(var(--panel-rgb), 0.85); stroke-width: 0.09px; stroke-linejoin: round; }
+.rname { font-size: 0.36px; fill: var(--text); font-weight: 700; }
+.rsize { font-size: 0.26px; fill: rgba(var(--text-rgb), 0.8); }
 .furn { cursor: grab; }
-.furn rect { stroke: rgba(23, 21, 46, 0.7); stroke-width: 0.03; fill-opacity: 0.92; }
+.furn rect { stroke: rgba(var(--panel-rgb), 0.7); stroke-width: 0.03; fill-opacity: 0.92; }
 .furn.sel rect { stroke: #8dd8e8; stroke-width: 0.08; }
-.front-line { stroke: rgba(23, 21, 46, 0.6); stroke-width: 0.04; pointer-events: none; }
+.front-line { stroke: rgba(var(--panel-rgb), 0.6); stroke-width: 0.04; pointer-events: none; }
 .dev circle { stroke: #17152e; stroke-width: 0.06; cursor: grab; }
 .dev.sel circle { stroke: #fff; stroke-width: 0.09; }
 .handle { fill: #8dd8e8; stroke: #17152e; stroke-width: 0.05; cursor: nwse-resize; }
@@ -539,17 +539,17 @@ const devColor: Record<string, string> = { light: '#ffd66b', ac: '#8dd8e8', curt
 .pa { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 .close { position: absolute; top: 8px; right: 8px; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); cursor: pointer; }
+.sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(var(--text-rgb), 0.25); cursor: pointer; }
 .sw.on { border-color: #fff; box-shadow: 0 0 0 3px rgba(141, 216, 232, 0.6); }
 .dlg { display: flex; flex-direction: column; max-height: 86dvh; }
 .dh { padding: 16px 18px 6px; font-size: 18px; font-weight: 700; }
 .body { overflow-y: auto; padding: 0 18px 16px; }
 .lbl { font-size: 13px; color: var(--secondary); font-weight: 600; margin: 12px 0 6px; }
 .pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
-.pi, .tpl { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 14px; border: 1px solid rgba(169, 155, 232, 0.3); background: rgba(23, 21, 46, 0.35); color: inherit; font: inherit; font-size: 13px; cursor: pointer; text-align: center; }
-.pi:hover, .tpl:hover { background: rgba(117, 101, 181, 0.3); }
+.pi, .tpl { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 14px; border: 1px solid rgba(var(--brand2-rgb), 0.3); background: rgba(var(--panel-rgb), 0.35); color: inherit; font: inherit; font-size: 13px; cursor: pointer; text-align: center; }
+.pi:hover, .tpl:hover { background: rgba(var(--brand-rgb), 0.3); }
 .tpls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tpl { padding: 14px 10px; gap: 4px; }
-.err { color: #ff9aa6; margin-top: 8px; }
+.err { color: var(--bad-text); margin-top: 8px; }
 @media (max-width: 600px) { .grid2 { grid-template-columns: 1fr 1fr; } .tpls { grid-template-columns: 1fr; } }
 </style>

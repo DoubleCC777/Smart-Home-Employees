@@ -42,14 +42,14 @@ const moreActive = computed(() => rest.value.some((n) => n.name === route.name))
   position: fixed; left: 10px; right: 10px; bottom: calc(10px + var(--safe-bottom)); z-index: 30; height: 68px;
   display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px; border-radius: 24px;
 }
-.tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: rgba(255, 255, 255, 0.65); text-decoration: none; border-radius: 18px; background: transparent; border: 0; font-family: inherit; cursor: pointer; }
-.tab.active { color: #17152e; background: linear-gradient(135deg, #a99be8, #7565b5); font-weight: 700; }
+.tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: rgba(var(--text-rgb), 0.65); text-decoration: none; border-radius: 18px; background: transparent; border: 0; font-family: inherit; cursor: pointer; }
+.tab.active { color: #17152e; background: linear-gradient(135deg, var(--brand-2), var(--brand)); font-weight: 700; }
 .ic { position: relative; }
 .badge { position: absolute; top: -2px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: #ff7a8a; }
 .sheet { padding: 10px 16px calc(24px + var(--safe-bottom)); border-radius: 26px 26px 0 0; }
-.grab { width: 44px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.3); margin: 2px auto 14px; }
+.grab { width: 44px; height: 5px; border-radius: 3px; background: rgba(var(--text-rgb), 0.3); margin: 2px auto 14px; }
 .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: 18px; color: #fff; text-decoration: none; font-size: 13px; background: rgba(117, 101, 181, 0.16); }
-.cell-ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: rgba(117, 101, 181, 0.35); }
+.cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: 18px; color: var(--text); text-decoration: none; font-size: 13px; background: rgba(var(--brand-rgb), 0.16); }
+.cell-ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: rgba(var(--brand-rgb), 0.35); }
 .count { position: absolute; top: 6px; right: 10px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ff7a8a; font-size: 11px; display: grid; place-items: center; }
 </style>

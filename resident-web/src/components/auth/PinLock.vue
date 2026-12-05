@@ -49,6 +49,6 @@ function switchUser() {
 .inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: 32px 20px calc(24px + var(--safe-bottom)); width: 100%; }
 .avatar {
   width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; font-weight: 700; margin-bottom: 10px;
-  background: linear-gradient(135deg, #a99be8, #7565b5); box-shadow: 0 0 30px rgba(169, 155, 232, 0.55); animation: float 4s ease-in-out infinite;
+  background: linear-gradient(135deg, var(--brand-2), var(--brand)); box-shadow: 0 0 30px rgba(var(--brand2-rgb), 0.55); animation: float 4s ease-in-out infinite;
 }
 </style>

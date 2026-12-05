@@ -107,24 +107,24 @@ const statusText: Record<string, string> = { confirmed: 'สำเร็จ', fa
 </template>
 
 <style scoped>
-.ctl { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 14px; border-radius: 16px; background: rgba(117, 101, 181, 0.14); }
+.ctl { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 14px; border-radius: 16px; background: rgba(var(--brand-rgb), 0.14); }
 .row-power { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 16px; min-height: 48px; }
-.lbl { font-size: 14px; color: rgba(255, 255, 255, 0.75); margin-top: 4px; }
+.lbl { font-size: 14px; color: rgba(var(--text-rgb), 0.75); margin-top: 4px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
-.sw { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); cursor: pointer; }
+.sw { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(var(--text-rgb), 0.25); cursor: pointer; }
 .sw.on { border-color: #fff; box-shadow: 0 0 0 3px rgba(141, 216, 232, 0.6); }
 .sw:disabled { opacity: 0.4; cursor: default; }
 .temp { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 6px 0; }
 .tval { font-size: 44px; font-weight: 700; min-width: 110px; text-align: center; }
-.tval small { font-size: 18px; color: rgba(255, 255, 255, 0.7); }
+.tval small { font-size: 18px; color: rgba(var(--text-rgb), 0.7); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(169, 155, 232, 0.35); background: transparent; color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
-.chip.on { background: linear-gradient(135deg, #a99be8, #7565b5); color: #17152e; border-color: transparent; font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(var(--brand2-rgb), 0.35); background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.chip.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #17152e; border-color: transparent; font-weight: 600; }
 .chip:disabled { opacity: 0.45; cursor: default; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
-.cmd { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 8px 10px; border-radius: 12px; background: rgba(141, 216, 232, 0.12); color: #c4eef6; }
-.cmd.confirmed { background: rgba(127, 224, 176, 0.14); color: #a8f0cc; }
-.cmd.failed { background: rgba(255, 122, 138, 0.14); color: #ffb0ba; }
-.cmd.unconfirmed { background: rgba(255, 179, 107, 0.14); color: #ffd2a6; }
-.note { display: flex; gap: 6px; align-items: center; font-size: 12px; color: #ffd2a6; }
+.cmd { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 8px 10px; border-radius: 12px; background: rgba(141, 216, 232, 0.12); color: var(--info-text); }
+.cmd.confirmed { background: rgba(127, 224, 176, 0.14); color: var(--ok-text); }
+.cmd.failed { background: rgba(255, 122, 138, 0.14); color: var(--bad-text); }
+.cmd.unconfirmed { background: rgba(255, 179, 107, 0.14); color: var(--warn-text); }
+.note { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--warn-text); }
 </style>

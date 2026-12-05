@@ -37,12 +37,12 @@ async function set(k: 'home' | 'away' | 'off') {
 
 <style scoped>
 .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.m { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; min-height: 92px; border-radius: 16px; border: 1px solid rgba(169, 155, 232, 0.3); background: rgba(23, 21, 46, 0.35); color: #fff; font: inherit; cursor: pointer; text-align: center; }
+.m { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; min-height: 92px; border-radius: 16px; border: 1px solid rgba(var(--brand2-rgb), 0.3); background: rgba(var(--panel-rgb), 0.35); color: var(--text); font: inherit; cursor: pointer; text-align: center; }
 .m b { font-size: 14px; }
-.m span { font-size: 11px; color: rgba(255, 255, 255, 0.65); }
+.m span { font-size: 11px; color: rgba(var(--text-rgb), 0.65); }
 .m.on.home { background: rgba(127, 224, 176, 0.2); border-color: #7fe0b0; }
 .m.on.away { background: rgba(255, 179, 107, 0.22); border-color: #ffb36b; }
-.m.on.off { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.5); }
+.m.on.off { background: rgba(var(--text-rgb), 0.1); border-color: rgba(var(--text-rgb), 0.5); }
 .m:disabled { cursor: default; }
-.err { color: #ff9aa6; font-size: 13px; margin-top: 6px; }
+.err { color: var(--bad-text); font-size: 13px; margin-top: 6px; }
 </style>

@@ -52,5 +52,5 @@ const initial = () => {
 .page { min-height: 100dvh; display: grid; place-items: center; padding: 20px 16px calc(20px + var(--safe-bottom)); }
 .wrap { position: relative; z-index: 1; width: 100%; max-width: 460px; }
 .card { padding: 26px 20px 20px; }
-.err { color: #ff9aa6; padding-top: 8px; }
+.err { color: var(--bad-text); padding-top: 8px; }
 </style>

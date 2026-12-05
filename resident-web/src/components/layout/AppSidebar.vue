@@ -45,18 +45,18 @@ onMounted(() => {
   overflow: hidden;
 }
 .sidebar.open { width: 232px; }
-.toggle { height: 44px; border-radius: 14px; color: #fff; display: grid; place-items: center; width: 56px; background: transparent; border: 0; cursor: pointer; }
+.toggle { height: 44px; border-radius: 14px; color: var(--text); display: grid; place-items: center; width: 56px; background: transparent; border: 0; cursor: pointer; }
 .items { display: flex; flex-direction: column; gap: 6px; flex: 1; margin-top: 6px; }
 .item {
-  display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; border-radius: 16px; color: rgba(255, 255, 255, 0.72);
+  display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; border-radius: 16px; color: rgba(var(--text-rgb), 0.72);
   text-decoration: none; white-space: nowrap; position: relative; transition: background 0.2s, color 0.2s; background: transparent; border: 0; cursor: pointer; font: inherit;
 }
-.item:hover { background: rgba(117, 101, 181, 0.22); color: #fff; }
-.item.active { background: linear-gradient(135deg, rgba(169, 155, 232, 0.95), rgba(117, 101, 181, 0.95)); color: #17152e; box-shadow: 0 8px 24px -8px rgba(169, 155, 232, 0.9); }
+.item:hover { background: rgba(var(--brand-rgb), 0.22); color: var(--text); }
+.item.active { background: linear-gradient(135deg, rgba(var(--brand2-rgb), 0.95), rgba(var(--brand-rgb), 0.95)); color: #17152e; box-shadow: 0 8px 24px -8px rgba(var(--brand2-rgb), 0.9); }
 .item.active .label { font-weight: 700; }
 .ic { position: relative; display: grid; place-items: center; min-width: 24px; }
 .label { opacity: 0; transform: translateX(-8px); transition: opacity 0.25s, transform 0.25s; font-size: 15px; }
 .open .label { opacity: 1; transform: none; }
-.badge { position: absolute; top: -6px; right: -10px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #ff7a8a; color: #fff; font-size: 11px; display: grid; place-items: center; font-weight: 700; }
-.logout { margin-top: auto; color: rgba(255, 255, 255, 0.55); }
+.badge { position: absolute; top: -6px; right: -10px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #ff7a8a; color: var(--text); font-size: 11px; display: grid; place-items: center; font-weight: 700; }
+.logout { margin-top: auto; color: rgba(var(--text-rgb), 0.55); }
 </style>

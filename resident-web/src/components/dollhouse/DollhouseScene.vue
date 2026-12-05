@@ -111,16 +111,16 @@ defineExpose({
 .hover-chip { position: absolute; left: 16px; top: 16px; padding: 6px 14px; font-weight: 600; font-size: 14px; border-radius: 999px; pointer-events: none; }
 .marker {
   position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%;
-  display: grid; place-items: center; color: #fff; cursor: pointer; opacity: 0;
-  background: rgba(36, 32, 68, 0.78); border: 1px solid rgba(169, 155, 232, 0.45);
+  display: grid; place-items: center; color: var(--text); cursor: pointer; opacity: 0;
+  background: rgba(36, 32, 68, 0.78); border: 1px solid rgba(var(--brand2-rgb), 0.45);
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.6);
   transition: opacity 0.2s, box-shadow 0.2s, background 0.2s, width 0.2s, height 0.2s;
   will-change: transform;
 }
-.marker.active { background: rgba(117, 101, 181, 0.92); border-color: #a99be8; box-shadow: 0 0 14px rgba(169, 155, 232, 0.8); }
+.marker.active { background: rgba(var(--brand-rgb), 0.92); border-color: var(--brand-2); box-shadow: 0 0 14px rgba(var(--brand2-rgb), 0.8); }
 .marker.cam { border-color: rgba(141, 216, 232, 0.7); }
-.marker.offline { background: rgba(60, 40, 60, 0.9); color: rgba(255, 255, 255, 0.6); }
+.marker.offline { background: rgba(60, 40, 60, 0.9); color: rgba(var(--text-rgb), 0.6); }
 .marker.selected { width: 42px; height: 42px; background: #8dd8e8; color: #17152e; animation: pulse-glow 1.6s infinite; }
 .marker:hover { box-shadow: 0 0 0 3px rgba(141, 216, 232, 0.45); }
 .dot { position: absolute; right: -1px; top: -1px; width: 10px; height: 10px; border-radius: 50%; background: #ff7a8a; border: 2px solid #17152e; }

@@ -145,12 +145,12 @@ const fmtDate = (s: string | null) => (s ? new Date(s).toLocaleDateString('th-TH
 .wrap { max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 .card { padding: 16px; }
 .me { display: flex; align-items: center; gap: 14px; }
-.avatar { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 700; background: linear-gradient(135deg, #a99be8, #7565b5); }
+.avatar { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 700; background: linear-gradient(135deg, var(--brand-2), var(--brand)); }
 .name { font-size: 20px; font-weight: 700; }
 .st { font-weight: 700; color: var(--secondary); margin-bottom: 6px; }
-.hrow { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 8px; min-height: 56px; border-radius: 14px; background: transparent; border: 0; color: #fff; font: inherit; text-align: left; cursor: pointer; }
-.hrow:hover, .hrow.on { background: rgba(117, 101, 181, 0.2); }
-.hrow.danger { color: #ff9aa6; }
+.hrow { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 8px; min-height: 56px; border-radius: 14px; background: transparent; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.hrow:hover, .hrow.on { background: rgba(var(--brand-rgb), 0.2); }
+.hrow.danger { color: var(--bad-text); }
 .hrow.static { cursor: default; }
 .hrow.static:hover { background: transparent; }
 .grow { flex: 1; min-width: 0; }

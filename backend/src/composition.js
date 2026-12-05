@@ -88,6 +88,7 @@ export async function compose(config) {
   const realtime = createRealtimeBus();
   services.residentControl = createResidentControlService({ ...residentRepos, access, audit, users, projects, events, bus: realtime, residentPresent: services.resident.presentDevice });
   services.household = createResidentHouseholdService({ household: residentRepos.household, memberships, billing, access, hasher, audit });
+  services.access = access;
   services.layout = createResidentLayoutService({ ...residentRepos, access, audit, bus: realtime, ensureHouse: services.resident.ensureHouse });
   services.resident.attachLayout(services.layout);
   // ทุกเหตุการณ์ที่บันทึก (กล้อง geofence ระบบ) ส่งต่อให้เว็บลูกบ้านที่เปิดอยู่ทันที

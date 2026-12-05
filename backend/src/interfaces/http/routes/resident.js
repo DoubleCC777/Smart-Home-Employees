@@ -50,6 +50,15 @@ export function registerResidentRoutes(app, { services }) {
   app.put('/resident/scenes/:key', { ...a, ...limit(30) }, (req) => residentControl.saveScene(req.user, req.params.key, req.query, req.body));
   app.post('/resident/scenes/:key/run', { ...a, ...limit(20) }, (req) => residentControl.runScene(req.user, req.params.key, req.query));
 
+  // ---- พลังงานของบ้าน (ข้อมูลจริงจากมิเตอร์/อินเวอร์เตอร์ · demo=true เมื่อระบบเปิดโหมดเดโมที่สร้างข้อมูลจำลอง)
+  app.get('/resident/energy', a, async (req) => {
+    const houseId = String(req.query.house_id || '');
+    await services.access.requireMember(req.user, houseId);
+    const [ov, appSet] = await Promise.all([services.energy.overview(req.user, houseId, { range: 30 }), services.settings.get('app')]);
+    const hourNow = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hour12: false }).format(new Date())) % 24;
+    return { ...ov, demo: !!appSet?.demoMode, hourNow };
+  });
+
   // ---- จัดบ้านของฉัน (เจ้าของบ้านแก้ได้ · สมาชิกดูได้)
   app.get('/resident/layout', a, (req) => layout.get(req.user, req.query));
   app.get('/resident/layout/templates/:key', a, (req) => layout.template(req.user, req.params.key, req.query));

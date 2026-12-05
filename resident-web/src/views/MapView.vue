@@ -163,7 +163,7 @@ onBeforeUnmount(() => { map?.remove(); map = null; });
 .mapcard { padding: 12px; }
 .mh { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 4px 10px; font-weight: 700; flex-wrap: wrap; }
 .map { height: min(62vh, 560px); min-height: 340px; border-radius: 16px; overflow: hidden; z-index: 0; }
-.hint { display: flex; gap: 6px; align-items: center; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(141, 216, 232, 0.12); color: #c4eef6; font-size: 14px; }
+.hint { display: flex; gap: 6px; align-items: center; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(141, 216, 232, 0.12); color: var(--info-text); font-size: 14px; }
 .side { display: flex; flex-direction: column; gap: 12px; }
 .st { font-weight: 700; display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .lbl { font-size: 14px; }
@@ -172,8 +172,8 @@ onBeforeUnmount(() => { map?.remove(); map = null; });
 .grow { flex: 1; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: #ffb36b; }
 .dot.home { background: #7fe0b0; }
-.ok { color: #a8f0cc; }
-.err { color: #ff9aa6; }
+.ok { color: var(--ok-text); }
+.err { color: var(--bad-text); }
 :deep(.home-pin .hp) { width: 40px; height: 40px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #ff6b3d; display: grid; place-items: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
-:deep(.home-pin .hp .mdi) { transform: rotate(45deg); color: #fff; font-size: 20px; }
+:deep(.home-pin .hp .mdi) { transform: rotate(45deg); color: var(--text); font-size: 20px; }
 </style>

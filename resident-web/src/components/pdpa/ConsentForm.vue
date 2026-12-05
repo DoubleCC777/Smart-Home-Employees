@@ -69,19 +69,19 @@ function read(k: 'terms' | 'privacy') { readingDoc.value = props.legal.documents
 
 <style scoped>
 .consent { display: flex; flex-direction: column; text-align: center; }
-.icon-circle { width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%; display: grid; place-items: center; background: rgba(117, 101, 181, 0.3); box-shadow: 0 0 24px rgba(169, 155, 232, 0.4); }
+.icon-circle { width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%; display: grid; place-items: center; background: rgba(var(--brand-rgb), 0.3); box-shadow: 0 0 24px rgba(var(--brand2-rgb), 0.4); }
 .h { font-size: 24px; font-weight: 700; margin: 6px 0 4px; }
-.summary { text-align: left; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: rgba(23, 21, 46, 0.45); max-height: 220px; overflow-y: auto; mask-image: linear-gradient(#000 85%, transparent); }
+.summary { text-align: left; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: rgba(var(--panel-rgb), 0.45); max-height: 220px; overflow-y: auto; mask-image: linear-gradient(#000 85%, transparent); }
 .sum { display: flex; gap: 10px; align-items: flex-start; }
 .st { font-weight: 600; font-size: 14px; }
 .sd { font-size: 13px; line-height: 1.5; }
 .group-t { text-align: left; font-size: 13px; color: var(--secondary); font-weight: 600; margin: 14px 2px 6px; }
-.row { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 10px; min-height: 56px; border-radius: 14px; background: rgba(117, 101, 181, 0.12); margin-bottom: 8px; cursor: pointer; border: 1px solid transparent; }
-.row.on { border-color: rgba(169, 155, 232, 0.5); background: rgba(117, 101, 181, 0.22); }
+.row { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 10px; min-height: 56px; border-radius: 14px; background: rgba(var(--brand-rgb), 0.12); margin-bottom: 8px; cursor: pointer; border: 1px solid transparent; }
+.row.on { border-color: rgba(var(--brand2-rgb), 0.5); background: rgba(var(--brand-rgb), 0.22); }
 .rt { font-weight: 600; font-size: 15px; }
 .grow { flex: 1; min-width: 0; }
 .row :deep(.v-selection-control) { flex: 0 0 auto; }
 .row :deep(.v-switch) { flex: 0 0 auto; }
 .link { background: none; border: 0; padding: 2px 0; color: var(--accent); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
-.err { min-height: 26px; padding-top: 6px; color: #ff9aa6; font-size: 14px; }
+.err { min-height: 26px; padding-top: 6px; color: var(--bad-text); font-size: 14px; }
 </style>
