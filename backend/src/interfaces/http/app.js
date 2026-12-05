@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
@@ -88,12 +89,27 @@ export async function buildApp({ services, tokens, meta, config }) {
   app.get('/api/health', async () => ({ ok: true, time: new Date().toISOString() }));
   await app.register(async (api) => registerRoutes(api, { services, meta, config }), { prefix: '/api' });
 
+  // เว็บลูกบ้าน (resident-web/dist) ที่ /resident/
+  const hasResident = fs.existsSync(config.residentDist);
+  if (hasResident) {
+    await app.register(fastifyStatic, { root: config.residentDist, prefix: '/resident/', decorateReply: false });
+    app.get('/resident', (req, reply) => reply.redirect('/resident/'));
+  }
   // เสิร์ฟหน้าเว็บที่ build แล้ว (frontend/dist) จากเซิร์ฟเวอร์เดียวกัน
-  if (fs.existsSync(config.webDist)) {
-    await app.register(fastifyStatic, { root: config.webDist });
-    app.setNotFoundHandler((req, reply) => (req.raw.url.startsWith('/api/') || req.method !== 'GET'
-      ? reply.code(404).send({ error: 'not found' })
-      : reply.sendFile('index.html')));
+  const hasWeb = fs.existsSync(config.webDist);
+  if (hasWeb) await app.register(fastifyStatic, { root: config.webDist });
+  if (hasWeb || hasResident) {
+    // อ่าน index.html ทุกครั้ง (ไฟล์เล็ก) — build เว็บลูกบ้านใหม่แล้วไม่ต้องรีสตาร์ตเซิร์ฟเวอร์
+    const residentIndex = () => { try { return fs.readFileSync(path.join(config.residentDist, 'index.html'), 'utf8'); } catch { return null; } };
+    app.setNotFoundHandler((req, reply) => {
+      const url = req.raw.url;
+      if (url.startsWith('/api/') || req.method !== 'GET') return reply.code(404).send({ error: 'not found' });
+      const html = url.startsWith('/resident/') && !url.startsWith('/resident/assets/') ? residentIndex() : null;
+      if (html) return reply.type('text/html').send(html); // หน้าเว็บลูกบ้านแบบ SPA
+      if (url.startsWith('/resident/')) return reply.code(404).send({ error: 'not found' });
+      if (hasWeb) return reply.sendFile('index.html');
+      return reply.code(404).send({ error: 'not found' });
+    });
   }
   return app;
 }

@@ -31,8 +31,11 @@ const padLeft = computed(() => (mobile.value ? 0 : (collapsed.value ? 76 : 268) 
 // ตัวเลขบนเมนูแอดมิน (ค้างชำระ / ออฟไลน์ / คำขอรออนุมัติ)
 const counts = ref({});
 async function loadCounts() {
+  if (!['admin', 'developer'].includes(role.value)) return;
+  // คำขอเปิดใช้งานเว็บลูกบ้านที่รออนุมัติ (แอดมิน + นิติบุคคล)
+  try { const a = await get('/manage/resident-activations/pending'); counts.value = { ...counts.value, activations: a.pending || 0 }; } catch { /* เงียบ */ }
   if (role.value !== 'admin') return;
-  try { const s = await get('/admin/stats'); counts.value = { overdue: s.invoices?.overdue?.n || 0, offline: s.devicesOffline || 0, pending: s.pendingRequests || 0 }; } catch { /* เงียบ */ }
+  try { const s = await get('/admin/stats'); counts.value = { ...counts.value, overdue: s.invoices?.overdue?.n || 0, offline: s.devicesOffline || 0, pending: s.pendingRequests || 0 }; } catch { /* เงียบ */ }
 }
 
 const sections = computed(() => {
@@ -56,6 +59,7 @@ const sections = computed(() => {
         { title: 'อุปกรณ์ทั้งระบบ', icon: 'mdi-cctv', to: '/manage/devices', count: counts.value.offline },
       ] },
       { title: 'ขั้นที่ 4–5 · ลูกค้า', items: [
+        { title: 'คำขอเปิดใช้งานลูกบ้าน', icon: 'mdi-account-check-outline', to: '/manage/activations', count: counts.value.activations, hot: true },
         { title: 'ผู้ใช้และสิทธิ์', icon: 'mdi-account-multiple-outline', to: '/admin/users', dot: counts.value.pending > 0 },
         { title: 'ใบแจ้งหนี้และรับชำระ', icon: 'mdi-receipt-text-outline', to: '/admin/billing', count: counts.value.overdue, hot: true },
       ] },
@@ -68,6 +72,7 @@ const sections = computed(() => {
       { title: 'โครงการ', icon: 'mdi-office-building-outline', to: '/manage/projects' },
       { title: 'บ้านทั้งหมด', icon: 'mdi-home-group', to: '/manage/houses' },
       { title: 'อุปกรณ์', icon: 'mdi-cctv', to: '/manage/devices' },
+      { title: 'คำขอเปิดใช้งานลูกบ้าน', icon: 'mdi-account-check-outline', to: '/manage/activations', count: counts.value.activations, hot: true },
     ] }, me];
   }
   return [me];
@@ -76,7 +81,7 @@ const sections = computed(() => {
 // แท็บด่วนด้านบน (แบบเม็ดยา)
 const tabs = computed(() => {
   if (role.value === 'admin') return [['ภาพรวม', '/admin'], ['โครงการ', '/manage/projects'], ['บ้าน', '/manage/houses'], ['อุปกรณ์', '/manage/devices'], ['ผู้ใช้', '/admin/users'], ['การเงิน', '/admin/billing']];
-  if (role.value === 'developer') return [['โครงการ', '/manage/projects'], ['บ้าน', '/manage/houses'], ['อุปกรณ์', '/manage/devices'], ['บ้านของฉัน', '/']];
+  if (role.value === 'developer') return [['โครงการ', '/manage/projects'], ['บ้าน', '/manage/houses'], ['อุปกรณ์', '/manage/devices'], ['คำขอเปิดใช้งาน', '/manage/activations'], ['บ้านของฉัน', '/']];
   return [['บ้านของฉัน', '/'], ['แจ้งเตือน', '/inbox'], ['บัญชี', '/account']];
 });
 const tabActive = (to) => (to === '/' ? route.path === '/' || route.path.startsWith('/house/') : to === '/admin' ? route.path === to : route.path === to || route.path.startsWith(`${to}/`));
@@ -102,12 +107,12 @@ function onKey(e) {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && loggedIn.value && !bare.value) { e.preventDefault(); sidebar.value?.focusSearch(); }
 }
 onMounted(() => {
-  poll(); loadCounts(); timer = setInterval(poll, 20000); timer2 = setInterval(loadCounts, 60000);
+  poll(); loadCounts(); timer = setInterval(poll, 20000); timer2 = setInterval(loadCounts, 30000);
   window.addEventListener('keydown', onKey); window.addEventListener('resize', measurePill);
   nextTick(measurePill); setTimeout(measurePill, 400);
 });
 onBeforeUnmount(() => { clearInterval(timer); clearInterval(timer2); window.removeEventListener('keydown', onKey); window.removeEventListener('resize', measurePill); });
-watch(() => route.fullPath, () => { poll(); drawerOpen.value = false; nextTick(measurePill); });
+watch(() => route.fullPath, () => { poll(); loadCounts(); drawerOpen.value = false; nextTick(measurePill); });
 watch([lgAndUp, role, loggedIn], () => { loadCounts(); nextTick(measurePill); setTimeout(measurePill, 300); });
 const logout = () => { session.clear(); router.push('/login'); };
 

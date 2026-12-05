@@ -1,0 +1,66 @@
+:root {
+  --bg: #17152e;
+  --bg-2: #1e1b3a;
+  --primary: #7565b5;
+  --secondary: #a99be8;
+  --accent: #8dd8e8;
+  --warning: #ffb36b;
+  --text: #ffffff;
+  --muted: rgba(255, 255, 255, 0.62);
+  --glass: rgba(42, 38, 78, 0.55);
+  --glass-strong: rgba(36, 32, 68, 0.82);
+  --glass-border: rgba(169, 155, 232, 0.22);
+  --glow: 0 0 0 1px rgba(169, 155, 232, 0.18), 0 18px 50px -18px rgba(117, 101, 181, 0.65);
+  --radius: 22px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body, #app { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Sans Thai', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+.v-application { font-family: inherit !important; background: transparent !important; }
+
+/* พื้นหลังแบบแสงม่วงฟุ้ง */
+.app-bg {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(900px 600px at 20% 10%, rgba(117, 101, 181, 0.35), transparent 60%),
+    radial-gradient(700px 500px at 85% 80%, rgba(141, 216, 232, 0.14), transparent 60%),
+    radial-gradient(600px 400px at 60% 40%, rgba(169, 155, 232, 0.12), transparent 70%),
+    linear-gradient(180deg, #17152e 0%, #131128 100%);
+}
+
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: var(--glow);
+}
+.glass-strong { background: var(--glass-strong); }
+.muted { color: var(--muted); }
+.text-accent { color: var(--accent); }
+.text-warn { color: var(--warning); }
+
+.fade-up-enter-active, .fade-up-leave-active { transition: all 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.fade-up-enter-from, .fade-up-leave-to { opacity: 0; transform: translateY(12px); }
+.fade-enter-active, .fade-leave-active { transition: opacity 0.25s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(141, 216, 232, 0.55); } 70% { box-shadow: 0 0 0 10px rgba(141, 216, 232, 0); } }
+@keyframes shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
+.shake { animation: shake 0.45s; }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(169, 155, 232, 0.25); border-radius: 8px; }
+
+/* สวิตช์ตอนปิดให้เห็นรางชัดบนพื้นมืด */
+.v-switch__track:not([class*='bg-']) { background-color: rgba(255, 255, 255, 0.22) !important; opacity: 1 !important; }

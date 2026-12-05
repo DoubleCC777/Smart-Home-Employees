@@ -31,6 +31,11 @@ import { createReportService } from './application/reportService.js';
 import { createInvoiceNotifyService } from './application/invoiceNotifyService.js';
 import { createBackupService } from './application/backupService.js';
 import { createPrivacyService } from './application/privacyService.js';
+import { createResidentRepositories } from './infrastructure/postgres/residentRepositories.js';
+import { createSmsClient } from './infrastructure/notify/sms.js';
+import { createResidentAuthService } from './application/residentAuthService.js';
+import { createResidentService } from './application/residentService.js';
+import { createConsentService } from './application/consentService.js';
 import { seedInitialData } from './application/seed.js';
 
 export async function compose(config) {
@@ -70,6 +75,12 @@ export async function compose(config) {
     geofence: createGeofenceService({ geofences, presence, projects, users, access, events, audit, hasLocationConsent: (id) => privacy.hasLocationConsent(id) }),
     admin: createAdminService({ repos, docs, access, hasher, auth, notifications }),
   };
+  // ---- เว็บลูกบ้าน (/resident/): ล็อกอินเบอร์โทร + PIN · คำขอเปิดใช้งานให้นิติบุคคลอนุมัติ · PDPA · บ้าน 3D
+  const residentRepos = createResidentRepositories(pg);
+  services.consent = createConsentService({ consents: residentRepos.consents, settings, audit, config, legacy: ops.privacy });
+  services.residentAuth = createResidentAuthService({ ...residentRepos, consent: services.consent, access, hasher, tokens, sms: createSmsClient(config), audit, config });
+  services.resident = createResidentService({ ...residentRepos, projects, devices, access, config, houses: services.houses, events: services.events, notifications: services.notifications });
+
   await seedInitialData({ repos, docs, hasher, config, settings, notifications, media, demoDir: events.DEMO_DIR });
   const jobs = createJobs({ services, repos, docs, settings, config });
 

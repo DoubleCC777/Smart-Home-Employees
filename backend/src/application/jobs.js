@@ -38,6 +38,7 @@ export function createJobs({ services, repos, docs, settings, config }) {
 
   return {
     start() {
+      every(6 * 3600e3, 'otp-purge', async () => { await services.residentAuth?.purge(); }, 60_000);
       every(6 * 3600e3, 'media-purge', async () => { const n = await services.media.purgeExpired(); if (n) console.log(`[media] ลบไฟล์หมดอายุ ${n} ไฟล์`); }, 30_000);
       every(3600e3, 'invoice-overdue', async () => { const r = await services.billing.markOverdue(); if (r.length) console.log(`[billing] ค้างชำระ ${r.length} ใบ`); });
       // แจ้งใบแจ้งหนี้ให้ลูกค้า (ใหม่/ใกล้ครบกำหนด/เกินกำหนด) · รายงานรายเดือนถึงแอดมิน · สำรองข้อมูลรายวัน

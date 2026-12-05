@@ -39,6 +39,7 @@ const routes = [
   { path: '/manage/houses', component: () => import('./pages/admin/Houses.vue'), meta: { manager: true } },
   { path: '/manage/houses/:id', component: () => import('./pages/admin/HouseDetail.vue'), meta: { manager: true } },
   { path: '/manage/devices', component: () => import('./pages/admin/Devices.vue'), meta: { manager: true } },
+  { path: '/manage/activations', component: () => import('./pages/admin/ResidentActivations.vue'), meta: { manager: true } },
   { path: '/admin', component: () => import('./pages/admin/Overview.vue'), meta: { admin: true } },
   { path: '/admin/users', component: () => import('./pages/admin/Users.vue'), meta: { admin: true } },
   { path: '/admin/users/:id', component: () => import('./pages/admin/UserDetail.vue'), meta: { admin: true } },

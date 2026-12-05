@@ -1,0 +1,48 @@
+<script setup lang="ts">
+import { watch } from 'vue';
+import { useDisplay } from 'vuetify';
+import AppSidebar from './AppSidebar.vue';
+import BottomNav from './BottomNav.vue';
+import AppHeader from './AppHeader.vue';
+import { useAuthStore } from '@/stores/auth';
+import { useHouseStore } from '@/stores/house';
+import { useNotificationsStore } from '@/stores/notifications';
+
+// โครงหน้าจอ: จอใหญ่ = เมนูซ้าย · มือถือ = เมนูล่าง
+const { mdAndUp } = useDisplay();
+const auth = useAuthStore();
+const house = useHouseStore();
+const notes = useNotificationsStore();
+
+// โหลดข้อมูลบ้านหลังปลดล็อก PIN แล้วเท่านั้น
+watch(() => auth.loggedIn && !auth.locked, async (ready) => {
+  if (!ready) return;
+  try {
+    await house.loadHouses();
+    if (house.currentId) await Promise.all([house.loadDashboard(), notes.load(house.currentId).catch(() => {})]);
+  } catch (e) {
+    house.error = (e as Error).message;
+  }
+}, { immediate: true });
+</script>
+
+<template>
+  <div class="shell" :class="{ desktop: mdAndUp }">
+    <AppSidebar v-if="mdAndUp" />
+    <main class="main">
+      <AppHeader class="mb-4" />
+      <div v-if="auth.loggedIn && !auth.locked && !house.houses.length && !house.loading && house.error" class="glass pa-6 text-center">
+        <v-icon size="40" color="warning">mdi-alert-circle-outline</v-icon>
+        <div class="mt-2">{{ house.error }}</div>
+      </div>
+      <slot />
+    </main>
+    <BottomNav v-if="!mdAndUp" />
+  </div>
+</template>
+
+<style scoped>
+.shell { position: relative; z-index: 1; min-height: 100dvh; }
+.main { padding: 16px 14px calc(96px + var(--safe-bottom)); max-width: 1680px; margin: 0 auto; }
+.desktop .main { padding: 18px 24px 24px 116px; }
+</style>

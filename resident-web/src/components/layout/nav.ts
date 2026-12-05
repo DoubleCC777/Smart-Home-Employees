@@ -1,0 +1,13 @@
+export interface NavItem { to: string; name: string; label: string; icon: string }
+
+export const NAV: NavItem[] = [
+  { to: '/', name: 'home', label: 'หน้าหลัก', icon: 'mdi-home-variant-outline' },
+  { to: '/rooms', name: 'rooms', label: 'ห้อง', icon: 'mdi-floor-plan' },
+  { to: '/devices', name: 'devices', label: 'อุปกรณ์', icon: 'mdi-lightbulb-group-outline' },
+  { to: '/security', name: 'security', label: 'ความปลอดภัย', icon: 'mdi-cctv' },
+  { to: '/automation', name: 'automation', label: 'อัตโนมัติ', icon: 'mdi-robot-happy-outline' },
+  { to: '/notifications', name: 'notifications', label: 'แจ้งเตือน', icon: 'mdi-bell-outline' },
+  { to: '/profile', name: 'profile', label: 'โปรไฟล์', icon: 'mdi-account-circle-outline' },
+  { to: '/settings', name: 'settings', label: 'ตั้งค่า', icon: 'mdi-cog-outline' },
+];
+export const MOBILE_MAIN = ['home', 'rooms', 'devices', 'security'];
