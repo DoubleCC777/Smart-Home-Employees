@@ -47,7 +47,9 @@ onMounted(async () => {
   syncMarkers();
 });
 
-watch(() => [props.rooms, props.devices, props.footprint], async () => {
+// สถานะอุปกรณ์เปลี่ยน (สั่งงาน/เรียลไทม์) → วาดใหม่ให้ไฟ/สถานะในบ้าน 3D ตรงกับของจริง
+const deviceSig = () => props.devices.map((d) => `${d.id}:${d.active ? 1 : 0}:${d.online ? 1 : 0}:${JSON.stringify(d.state)}`).join('|');
+watch(() => [props.rooms, props.devices, props.footprint, deviceSig()], async () => {
   if (!house) return;
   house.setData(props.rooms, props.devices, props.footprint);
   house.setSelected(props.selectedRoomId || null, false);

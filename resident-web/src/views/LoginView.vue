@@ -6,6 +6,7 @@ import ConsentForm from '@/components/pdpa/ConsentForm.vue';
 import { useAuthStore } from '@/stores/auth';
 import { ApiError, USE_MOCK } from '@/services/api';
 import { consentService } from '@/services/consent.service';
+import { api } from '@/services/features.service';
 import type { ActivationRequest, ActivationState, ConsentChoice, Legal } from '@/types';
 
 // ขั้นตอน:
@@ -13,8 +14,8 @@ import type { ActivationRequest, ActivationState, ConsentChoice, Legal } from '@
 //     มี PIN: ใส่ PIN
 //     ยังไม่มี PIN / ลืม PIN: ส่งคำขอ → รอนิติบุคคลอนุมัติในหลังบ้าน (บอกรหัส 4 หลัก) → ตั้ง PIN → ยืนยัน PIN
 //     (ถ้าหลังบ้านตั้งเป็นโหมด SMS: OTP → ตั้ง PIN)
-type Step = 'phone' | 'consent' | 'pin' | 'otp' | 'waiting' | 'closed' | 'setpin' | 'confirmpin';
-type After = 'pin' | 'otp' | 'activate';
+type Step = 'phone' | 'register' | 'consent' | 'pin' | 'otp' | 'waiting' | 'closed' | 'setpin' | 'confirmpin';
+type After = 'pin' | 'otp' | 'activate' | 'register';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -79,6 +80,7 @@ async function openConsent(next: After) {
 
 function go(next: After) {
   if (next === 'pin') step.value = 'pin';
+  else if (next === 'register') return sendRegistration();
   else if (next === 'otp') return sendOtp(resetting.value ? 'reset' : 'login');
   else return sendRequest();
 }
@@ -97,6 +99,7 @@ async function submitPhone() {
   recovery.value = r.recovery === 'otp' || r.next === 'otp' ? 'otp' : 'approval';
   auth.rememberPhone(digits.value);
   consents.value = undefined;
+  if (r.next === 'register') { await openRegister(); return; }
   const next: After = r.next === 'pin' && !resetting.value ? 'pin' : recovery.value === 'otp' ? 'otp' : 'activate';
   if (r.consentRequired) { await openConsent(next); return; }
   await go(next);
@@ -141,6 +144,33 @@ function readSaved(): Saved | null {
 function save(v: Saved | null) {
   act.value = v;
   if (v) localStorage.setItem(ACT_KEY, JSON.stringify(v)); else localStorage.removeItem(ACT_KEY);
+}
+
+// ---------- ลงทะเบียนเอง (เบอร์ที่ยังไม่มีในระบบ) ----------
+const projects = ref<{ id: string; name: string }[]>([]);
+const reg = ref({ name: '', project_id: '', unit_no: '', relation: 'family' });
+const RELATIONS = [['owner', 'เจ้าของบ้าน'], ['family', 'สมาชิกครอบครัว'], ['tenant', 'ผู้เช่า']];
+const regValid = computed(() => reg.value.name.trim().length >= 2 && !!reg.value.project_id && !!reg.value.unit_no.trim());
+async function openRegister() {
+  step.value = 'register';
+  if (!projects.value.length) {
+    try { projects.value = await api.projects(); if (projects.value.length === 1) reg.value.project_id = projects.value[0].id; } catch (e) { error.value = (e as Error).message; }
+  }
+}
+async function submitRegister() {
+  if (!regValid.value) return;
+  error.value = '';
+  await openConsent('register');
+}
+async function sendRegistration() {
+  const r = await run(() => auth.register({ phone: digits.value, ...reg.value, consents: consents.value }));
+  if (!r) { if (error.value && step.value === 'consent') step.value = 'register'; return; }
+  save({ ...r, digits: digits.value });
+  masked.value = r.phone;
+  actState.value = 'pending';
+  actReason.value = '';
+  step.value = 'waiting';
+  startPolling();
 }
 
 async function sendRequest() {
@@ -315,6 +345,24 @@ onBeforeUnmount(() => { window.clearInterval(timer); stopPolling(); document.rem
             </p>
           </form>
 
+          <!-- 1.2) ลงทะเบียนเอง: เบอร์ยังไม่มีในระบบ -->
+          <div v-else-if="step === 'register'" key="register" class="step">
+            <div class="icon-circle"><v-icon size="30">mdi-account-plus-outline</v-icon></div>
+            <h1 class="h">ลงทะเบียนลูกบ้าน</h1>
+            <p class="muted mb-4">เบอร์ {{ phone }} ยังไม่มีในระบบ · กรอกข้อมูลแล้วรอนิติบุคคลตรวจสอบ</p>
+            <form class="reg" @submit.prevent="submitRegister">
+              <v-text-field v-model="reg.name" label="ชื่อ-นามสกุล" autocomplete="name" />
+              <v-select v-model="reg.project_id" :items="projects" item-title="name" item-value="id" label="โครงการ" no-data-text="ไม่พบโครงการ" />
+              <v-text-field v-model="reg.unit_no" label="บ้านเลขที่ / เลขแปลง" placeholder="เช่น A-12" autocomplete="off" />
+              <div class="rel">
+                <button v-for="[k, l] in RELATIONS" :key="k" type="button" class="relb" :class="{ on: reg.relation === k }" @click="reg.relation = k">{{ l }}</button>
+              </div>
+              <div class="err">{{ error }}</div>
+              <v-btn type="submit" color="primary" size="x-large" block :loading="busy" :disabled="!regValid">ถัดไป</v-btn>
+            </form>
+            <div class="muted text-caption mt-2">นิติบุคคลจะตรวจว่าเป็นลูกบ้านจริง แล้วกำหนดสิทธิ์ในบ้านให้</div>
+          </div>
+
           <!-- 1.5) ขอความยินยอม PDPA (ก่อนส่ง OTP / ใส่ PIN) -->
           <div v-else-if="step === 'consent' && legal" key="consent" class="step">
             <ConsentForm :legal="legal" :busy="busy" :error="error" @submit="onConsent" @decline="back" />
@@ -325,7 +373,7 @@ onBeforeUnmount(() => { window.clearInterval(timer); stopPolling(); document.rem
             <div class="icon-circle pulse"><v-icon size="30">mdi-account-clock-outline</v-icon></div>
             <h1 class="h">รอนิติบุคคลอนุมัติ</h1>
             <p class="muted">
-              ส่งคำขอ{{ act.purpose === 'reset' ? 'ตั้ง PIN ใหม่' : 'เปิดใช้งาน' }}ของเบอร์ {{ act.phone }} แล้ว
+              ส่งคำขอ{{ act.purpose === 'reset' ? 'ตั้ง PIN ใหม่' : act.purpose === 'register' ? 'ลงทะเบียน' : 'เปิดใช้งาน' }}ของเบอร์ {{ act.phone }} แล้ว
             </p>
             <div class="code-box">
               <div class="muted text-body-2">รหัสยืนยันตัวตน</div>
@@ -413,6 +461,10 @@ onBeforeUnmount(() => { window.clearInterval(timer); stopPolling(); document.rem
 .err { min-height: 26px; padding-top: 6px; color: #ff9aa6; font-size: 14px; }
 .icon-circle { width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%; display: grid; place-items: center; background: rgba(117, 101, 181, 0.3); box-shadow: 0 0 24px rgba(169, 155, 232, 0.4); }
 .dev-box { margin-top: 12px; padding: 10px 12px; border-radius: 14px; font-size: 14px; background: rgba(255, 179, 107, 0.14); border: 1px dashed rgba(255, 179, 107, 0.6); color: #ffd2a6; }
+.reg { text-align: left; }
+.rel { display: flex; gap: 8px; margin: 2px 0 6px; }
+.relb { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid rgba(169, 155, 232, 0.35); background: transparent; color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+.relb.on { background: linear-gradient(135deg, #a99be8, #7565b5); color: #17152e; font-weight: 600; border-color: transparent; }
 .pulse { animation: pulse 2.2s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(169, 155, 232, 0.55); } 50% { box-shadow: 0 0 0 14px rgba(169, 155, 232, 0); } }
 .code-box { margin: 14px 0 6px; padding: 14px; border-radius: 18px; background: rgba(23, 21, 46, 0.5); border: 1px solid rgba(141, 216, 232, 0.35); display: flex; flex-direction: column; gap: 8px; }

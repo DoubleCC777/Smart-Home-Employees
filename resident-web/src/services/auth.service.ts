@@ -12,6 +12,9 @@ const real = {
   // เปิดใช้งาน / ลืม PIN: ส่งคำขอให้นิติบุคคลอนุมัติในหลังบ้าน (แทน OTP)
   requestActivation: async (phone: string, purpose: 'activate' | 'reset', consents?: ConsentChoice) =>
     (await http.post<ActivationRequest>('/resident/auth/activation/request', { phone, purpose, consents })).data,
+  /** เบอร์ใหม่: ลงทะเบียนเอง (ชื่อ + โครงการ + บ้านเลขที่) แล้วรอนิติบุคคลอนุมัติ */
+  register: async (b: { phone: string; name: string; project_id: string; unit_no: string; relation: string; consents?: ConsentChoice }) =>
+    (await http.post<ActivationRequest>('/resident/auth/register', b)).data,
   activationStatus: async (requestId: string, secret: string) =>
     (await http.post<ActivationStatus>('/resident/auth/activation/status', { requestId, secret })).data,
   cancelActivation: async (requestId: string, secret: string) =>

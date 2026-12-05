@@ -149,6 +149,11 @@ export const mockAuth = {
     mockAct = { at: Date.now(), consents, cancelled: false, done: false };
     return { requestId: 'mock-req', secret: 'mock', code: '2468', purpose, status: 'pending' as const, expiresAt: new Date(Date.now() + 72 * 3600e3).toISOString(), phone: '081-xxx-5678' };
   },
+  register: async (b: { phone: string; name: string; project_id: string; unit_no: string; relation: string; consents?: ConsentChoice }) => {
+    await delay(300);
+    mockAct = { at: Date.now(), consents: b.consents, cancelled: false, done: false };
+    return { requestId: 'mock-reg', secret: 'mock', code: '1357', purpose: 'register' as const, status: 'pending' as const, expiresAt: new Date(Date.now() + 72 * 3600e3).toISOString(), phone: '08x-xxx-xxxx' };
+  },
   activationStatus: async (_id: string, _s: string) => {
     await delay(150);
     const st = !mockAct || mockAct.cancelled ? 'cancelled' as const : mockAct.done ? 'completed' as const : Date.now() - mockAct.at > 6000 ? 'approved' as const : 'pending' as const;

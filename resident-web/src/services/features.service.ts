@@ -1,0 +1,86 @@
+import { http, USE_MOCK, delay, ApiError } from './api';
+import type {
+  DeviceCommand, DevicePatch, EventPage, Geofence, HouseMember, NotifPrefs, ProjectOption, Scene, SceneRunResult,
+} from '@/types';
+
+/**
+ * API ส่วนที่ 2–4 ของเว็บลูกบ้าน
+ * - /resident/*  : สั่งงานอุปกรณ์ ฉาก เพิ่มสมาชิก ลงทะเบียน
+ * - /houses/:id/*: ใช้ API เดิมของระบบ (เหตุการณ์ geofence สมาชิก การแจ้งเตือน) — ตรวจสิทธิ์สมาชิกบ้านที่หลังบ้าน
+ */
+const real = {
+  // ส่วนที่ 2
+  control: async (deviceId: string, patch: DevicePatch) => (await http.post<DeviceCommand>(`/resident/devices/${deviceId}/control`, patch)).data,
+  command: async (id: string) => (await http.get<DeviceCommand>(`/resident/commands/${id}`)).data,
+  history: async (houseId: string) => (await http.get<DeviceCommand[]>('/resident/commands', { params: { house_id: houseId } })).data,
+
+  // ฉาก
+  scenes: async (houseId: string) => (await http.get<Scene[]>('/resident/scenes', { params: { house_id: houseId } })).data,
+  saveScene: async (houseId: string, key: string, body: Pick<Scene, 'actions' | 'mode' | 'schedule'>) =>
+    (await http.put<Scene>(`/resident/scenes/${key}`, body, { params: { house_id: houseId } })).data,
+  runScene: async (houseId: string, key: string) => (await http.post<SceneRunResult>(`/resident/scenes/${key}/run`, {}, { params: { house_id: houseId } })).data,
+
+  // ความปลอดภัย
+  events: async (houseId: string, q: { category?: string; unacked?: boolean; hasMedia?: boolean; before?: string; limit?: number } = {}) =>
+    (await http.get<EventPage>(`/houses/${houseId}/events`, { params: { ...q, unacked: q.unacked ? 'true' : undefined, hasMedia: q.hasMedia ? 'true' : undefined } })).data,
+  ack: async (houseId: string, id: string) => (await http.post(`/houses/${houseId}/events/${id}/ack`, {})).data,
+  ackAll: async (houseId: string) => (await http.post(`/houses/${houseId}/events/ack-all`, {})).data,
+  setMode: async (houseId: string, mode: 'home' | 'away' | 'off') => (await http.put<{ mode: string }>(`/houses/${houseId}/mode`, { mode })).data,
+
+  // การแจ้งเตือน
+  prefs: async (houseId: string) => (await http.get<NotifPrefs>(`/houses/${houseId}/notification-prefs`)).data,
+  savePrefs: async (houseId: string, p: Omit<NotifPrefs, 'types'>) => (await http.put<NotifPrefs>(`/houses/${houseId}/notification-prefs`, p)).data,
+
+  // สมาชิก
+  members: async (houseId: string) => (await http.get<HouseMember[]>(`/houses/${houseId}/members`)).data,
+  addMember: async (houseId: string, b: { name: string; phone: string; role: 'member' | 'guest'; days?: number }) =>
+    (await http.post<{ ok: boolean; name: string; phone: string; role: string }>('/resident/members', b, { params: { house_id: houseId } })).data,
+  setRole: async (membershipId: string, role: 'member' | 'guest' | 'owner') => (await http.post(`/memberships/${membershipId}/role`, { role })).data,
+  removeMember: async (membershipId: string) => (await http.post(`/memberships/${membershipId}/revoke`, {})).data,
+
+  // แผนที่ / geofence
+  geofence: async (houseId: string) => (await http.get<Geofence>(`/houses/${houseId}/geofence`)).data,
+  saveGeofence: async (houseId: string, g: { lat: number; lng: number; radius_m: number; auto_arm: boolean }) => (await http.put(`/houses/${houseId}/geofence`, g)).data,
+  reportPresence: async (houseId: string, lat: number, lng: number) =>
+    (await http.post<{ state: 'home' | 'away'; distance: number; changed: boolean; modeChanged: boolean }>(`/houses/${houseId}/presence`, { lat, lng })).data,
+
+  // ลงทะเบียนเอง
+  projects: async () => (await http.get<ProjectOption[]>('/resident/auth/projects')).data,
+};
+
+// ---------------- ข้อมูลจำลอง (VITE_USE_MOCK=true) — ไม่ได้ต่อหลังบ้าน ----------------
+let mockScenes: Scene[] = [
+  { key: 'welcome_home', name: 'กลับถึงบ้าน', icon: 'mdi-home-heart', desc: 'เปิดไฟ เปิดแอร์ เปิดม่าน', mode: 'home', actions: [], schedule: { on: false, time: null, days: [] }, customized: false, last_run_at: null },
+  { key: 'away', name: 'ออกจากบ้าน', icon: 'mdi-shield-lock', desc: 'ปิดทุกอย่าง เปิดโหมดไม่อยู่บ้าน', mode: 'away', actions: [], schedule: { on: false, time: null, days: [] }, customized: false, last_run_at: null },
+  { key: 'good_night', name: 'เข้านอน', icon: 'mdi-weather-night', desc: 'ปิดไฟ ปิดม่าน แอร์ห้องนอน 26°C', mode: 'home', actions: [], schedule: { on: false, time: '22:30', days: [] }, customized: false, last_run_at: null },
+  { key: 'morning', name: 'ตื่นนอน', icon: 'mdi-weather-sunset-up', desc: 'เปิดม่าน เปิดไฟห้องครัว', mode: 'home', actions: [], schedule: { on: false, time: '06:30', days: [] }, customized: false, last_run_at: null },
+  { key: 'vacation', name: 'ไปเที่ยว', icon: 'mdi-airplane', desc: 'ปิดทุกอย่าง', mode: 'away', actions: [], schedule: { on: false, time: null, days: [] }, customized: false, last_run_at: null },
+];
+const mockCmd = (deviceId: string, patch: DevicePatch): DeviceCommand => ({
+  id: `mock-${Date.now()}`, device_id: deviceId, patch, status: 'confirmed', message: 'ข้อมูลจำลอง', source: 'app',
+  created_at: new Date().toISOString(), finished_at: new Date().toISOString(), text: 'ข้อมูลจำลอง',
+});
+const mock: typeof real = {
+  control: async (id, patch) => { await delay(400); return mockCmd(id, patch); },
+  command: async (id) => mockCmd(id, {}),
+  history: async () => [],
+  scenes: async () => mockScenes,
+  saveScene: async (_h, key, body) => { mockScenes = mockScenes.map((s) => (s.key === key ? { ...s, ...body, customized: true } : s)); return mockScenes.find((s) => s.key === key)!; },
+  runScene: async (_h, key) => { await delay(500); return { key, name: key, results: [], modeChanged: false, mode: null }; },
+  events: async () => ({ items: [], next: null }),
+  ack: async () => ({ ok: true }),
+  ackAll: async () => ({ ok: true }),
+  setMode: async (_h, mode) => ({ mode }),
+  prefs: async () => ({ event_types: [], channels: { inapp: true, push: false, line: false }, quiet_from: null, quiet_to: null, away_only: true, types: [] }),
+  savePrefs: async (_h, p) => ({ ...p, types: [] }),
+  members: async () => [],
+  addMember: async () => { throw new ApiError('โหมดข้อมูลจำลอง: เพิ่มสมาชิกไม่ได้', 400); },
+  setRole: async () => ({ ok: true }),
+  removeMember: async () => ({ ok: true }),
+  geofence: async () => ({ geofence: null, suggested: { lat: 13.6467, lng: 100.6796 }, mode: 'home', presence: [], me: null }),
+  saveGeofence: async () => ({ ok: true }),
+  reportPresence: async () => ({ state: 'home', distance: 0, changed: false, modeChanged: false }),
+  projects: async () => [{ id: '00000000-0000-0000-0000-000000000001', name: 'โครงการทดลอง' }],
+};
+
+export const api = USE_MOCK ? mock : real;

@@ -4,8 +4,9 @@ import type { Device } from '@/types';
 import { useHouseStore } from '@/stores/house';
 import { mediaUrl } from '@/services/api';
 import { deviceIcon, deviceKindLabel, deviceStateText, timeAgo } from '@/utils/format';
+import DeviceControls from './DeviceControls.vue';
 
-// รายละเอียดอุปกรณ์ — ส่วนที่ 1 แสดงสถานะที่หลังบ้านยืนยันแล้ว · ปุ่มสั่งงานจะเปิดในส่วนที่ 2
+// รายละเอียดอุปกรณ์ + สั่งงาน (ไฟ แอร์ ม่าน ปลั๊ก) — สถานะที่แสดงคือค่าที่หลังบ้านยืนยันแล้ว
 const props = defineProps<{ device: Device }>();
 defineEmits<{ back: [] }>();
 const house = useHouseStore();
@@ -14,6 +15,7 @@ const camera = computed(() => house.dashboard?.cameras.find((c) => c.id === prop
 const s = computed(() => props.device.state);
 const acMode: Record<string, string> = { cool: 'เย็น', dry: 'ลดความชื้น', fan: 'พัดลม', auto: 'อัตโนมัติ' };
 const fan: Record<string, string> = { auto: 'อัตโนมัติ', low: 'เบา', mid: 'กลาง', high: 'แรง' };
+const controllable = computed(() => ['light', 'ac', 'curtain', 'plug'].includes(props.device.kind));
 </script>
 
 <template>
@@ -44,7 +46,8 @@ const fan: Record<string, string> = { auto: 'อัตโนมัติ', low: 
 
     <template v-else>
       <div class="big-state">{{ deviceStateText(device) }}</div>
-      <div class="props">
+      <DeviceControls v-if="controllable" :device="device" />
+      <div v-else class="props">
         <template v-if="device.kind === 'light'">
           <div class="prop"><span class="muted">ความสว่าง</span><b>{{ s.brightness ?? 100 }}%</b></div>
           <div class="prop"><span class="muted">สี</span><b class="d-flex align-center ga-2"><span class="swatch" :style="{ background: String(s.color || '#FFD8A8') }" />{{ s.color || '-' }}</b></div>
@@ -69,13 +72,7 @@ const fan: Record<string, string> = { auto: 'อัตโนมัติ', low: 
           <div class="prop"><span class="muted">สถานะ</span><b>{{ s.detected ? 'ตรวจพบ' : 'ไม่พบความเคลื่อนไหว' }}</b></div>
         </template>
       </div>
-      <div class="note">
-        <v-icon size="18">mdi-information-outline</v-icon>
-        <span>
-          <template v-if="device.simulated">อุปกรณ์ทดลอง ยังไม่ได้ต่อกับของจริง · </template>
-          ปุ่มเปิด/ปิดและปรับค่าจะเปิดใช้ในส่วนที่ 2 โดยทุกคำสั่งต้องรอหลังบ้านยืนยันสถานะก่อน
-        </span>
-      </div>
+      <div v-if="device.simulated && !controllable" class="note"><v-icon size="18">mdi-flask-outline</v-icon><span>อุปกรณ์ทดลอง ยังไม่ได้ต่อกับของจริง</span></div>
     </template>
   </div>
 </template>

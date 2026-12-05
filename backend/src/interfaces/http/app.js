@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { attachSocket } from '../realtime/socket.js';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
@@ -12,7 +13,7 @@ import { registerRoutes } from './routes/index.js';
 // รหัสข้อผิดพลาดของ PostgreSQL ที่ควรเป็น 4xx ไม่ใช่ 500
 const PG_STATUS = { '22P02': [400, 'invalid id'], '23503': [400, 'reference not found'], '23505': [409, 'already exists'], '23514': [400, 'invalid value'] };
 
-export async function buildApp({ services, tokens, meta, config }) {
+export async function buildApp({ services, tokens, meta, config, realtime, access }) {
   const { auth } = services;
   const app = Fastify({
     logger: { level: 'warn' },
@@ -111,5 +112,8 @@ export async function buildApp({ services, tokens, meta, config }) {
       return reply.code(404).send({ error: 'not found' });
     });
   }
+  // เรียลไทม์สำหรับเว็บลูกบ้าน (Socket.IO ที่ /socket.io)
+  if (realtime && access) attachSocket(app, { tokens, auth, access, bus: realtime, config });
+
   return app;
 }

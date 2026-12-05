@@ -1,13 +1,23 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { Device } from '@/types';
 import { deviceIcon, deviceStateText } from '@/utils/format';
+import { useDevicesStore } from '@/stores/devices';
+import { useHouseStore } from '@/stores/house';
 
-defineProps<{ device: Device }>();
+const props = defineProps<{ device: Device }>();
+const store = useDevicesStore();
+const house = useHouseStore();
+// สวิตช์ลัด เปิด/ปิด (ไฟ ปลั๊ก แอร์) — ม่านใช้ เปิด/ปิดสุด
+const quick = computed(() => ['light', 'plug', 'ac'].includes(props.device.kind));
+const canControl = computed(() => house.current?.role !== 'guest' && props.device.online);
+const pending = computed(() => !!store.pendingOf(props.device.id));
+function toggle(v: boolean | null) { store.control(props.device, { on: !!v }).catch(() => {}); }
 defineEmits<{ click: [] }>();
 </script>
 
 <template>
-  <button class="row" @click="$emit('click')">
+  <div class="row" role="button" tabindex="0" @click="$emit('click')" @keydown.enter="$emit('click')">
     <span class="ic" :class="{ on: device.active, off: !device.online }"><v-icon size="22">{{ deviceIcon[device.kind] }}</v-icon></span>
     <span class="grow">
       <span class="name">{{ device.name }}</span>
@@ -16,9 +26,13 @@ defineEmits<{ click: [] }>();
         <span v-if="device.simulated" class="sim">ทดลอง</span>
       </span>
     </span>
-    <span class="dot" :class="{ off: !device.online }" :title="device.online ? 'ออนไลน์' : 'ออฟไลน์'" />
+    <v-progress-circular v-if="pending" indeterminate size="18" width="2" color="accent" aria-label="กำลังสั่ง" />
+    <span v-if="quick && canControl" class="qs" @click.stop>
+      <v-switch :model-value="!!device.state.on" :disabled="pending" color="accent" inset hide-details density="compact" :aria-label="`เปิดปิด ${device.name}`" @update:model-value="toggle" />
+    </span>
+    <span v-else class="dot" :class="{ off: !device.online }" :title="device.online ? 'ออนไลน์' : 'ออฟไลน์'" />
     <v-icon class="muted">mdi-chevron-right</v-icon>
-  </button>
+  </div>
 </template>
 
 <style scoped>
@@ -33,4 +47,5 @@ defineEmits<{ click: [] }>();
 .sim { font-size: 10px; padding: 1px 6px; border-radius: 6px; background: rgba(255, 179, 107, 0.18); color: #ffd2a6; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #7fe0b0; flex: none; }
 .dot.off { background: #ff7a8a; }
+.qs { display: flex; align-items: center; }
 </style>

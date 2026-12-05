@@ -3,6 +3,7 @@ import { authService } from '@/services/auth.service';
 import { setUnauthorizedHandler, tokenStore } from '@/services/api';
 import type { ConsentChoice, ConsentStatus, Session, User } from '@/types';
 import { consentService } from '@/services/consent.service';
+import { realtime } from '@/services/realtime';
 
 const USER_KEY = 'rh_user';
 const PHONE_KEY = 'rh_phone';
@@ -51,6 +52,7 @@ export const useAuthStore = defineStore('auth', {
     requestOtp: (phone: string, purpose: 'login' | 'reset' = 'login') => authService.requestOtp(phone, purpose),
     verifyOtp: (phone: string, code: string, consents?: ConsentChoice) => authService.verifyOtp(phone, code, consents),
     requestActivation: (phone: string, purpose: 'activate' | 'reset', consents?: ConsentChoice) => authService.requestActivation(phone, purpose, consents),
+    register: (b: Parameters<typeof authService.register>[0]) => authService.register(b),
     activationStatus: (id: string, secret: string) => authService.activationStatus(id, secret),
     cancelActivation: (id: string, secret: string) => authService.cancelActivation(id, secret),
     async completeActivation(id: string, secret: string, pin: string) {
@@ -84,6 +86,7 @@ export const useAuthStore = defineStore('auth', {
     },
     logout() {
       this.consent = null;
+      realtime.disconnect();
       this.token = null;
       this.user = null;
       this.locked = false;

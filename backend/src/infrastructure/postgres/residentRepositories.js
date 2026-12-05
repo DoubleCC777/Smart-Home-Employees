@@ -59,6 +59,69 @@ export function createResidentRepositories(db) {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11) RETURNING ${SD_COLS}`,
       [houseId, d.roomId ?? null, d.kind, d.name, d.x, d.y, d.z, JSON.stringify(d.state || {}), d.online ?? true, d.integration || 'simulated', d.cameraDeviceId ?? null])),
     findById: (id) => one(q(`SELECT ${SD_COLS} FROM smart_devices WHERE id=$1`, [id])),
+    /** สถานะจริงที่อุปกรณ์/ฮับยืนยันแล้ว (merge กับของเดิม) */
+    applyState: (id, patch) => one(q(
+      `UPDATE smart_devices SET state = state || $2::jsonb, reported_at = now(), online = true WHERE id=$1 RETURNING ${SD_COLS}`, [id, JSON.stringify(patch)])),
+  };
+
+  // ---- คำสั่งไปยังอุปกรณ์ (pending → confirmed / failed / unconfirmed)
+  const CMD_COLS = 'c.id, c.house_id, c.device_id, c.patch, c.source, c.status, c.message, c.requested_by, c.created_at, c.finished_at';
+  const smartCommands = {
+    create: (r) => one(q(
+      `INSERT INTO smart_commands(house_id, device_id, patch, source, requested_by) VALUES ($1,$2,$3::jsonb,$4,$5)
+       RETURNING id, house_id, device_id, patch, source, status, message, requested_by, created_at, finished_at`,
+      [r.houseId, r.deviceId, JSON.stringify(r.patch), r.source || 'app', r.requestedBy || null])),
+    findById: (id) => one(q(`SELECT ${CMD_COLS} FROM smart_commands c WHERE c.id=$1`, [id])),
+    finish: (id, status, message) => one(q(
+      `UPDATE smart_commands SET status=$2, message=$3, finished_at=now() WHERE id=$1 AND status='pending'
+       RETURNING id, house_id, device_id, patch, source, status, message, requested_by, created_at, finished_at`, [id, status, message ?? null])),
+    /** คำสั่งที่ไม่มีการตอบเกินเวลา → unconfirmed */
+    expire: (seconds) => many(q(
+      `UPDATE smart_commands SET status='unconfirmed', message='อุปกรณ์ไม่ตอบกลับภายในเวลา', finished_at=now()
+       WHERE status='pending' AND created_at < now() - make_interval(secs => $1::int)
+       RETURNING id, house_id, device_id, patch, source, status, message, requested_by, created_at, finished_at`, [seconds])),
+    pending: (houseId) => many(q(`SELECT ${CMD_COLS} FROM smart_commands c WHERE c.house_id=$1 AND c.status='pending' ORDER BY c.created_at`, [houseId])),
+    recent: (houseId, limit = 30) => many(q(
+      `SELECT ${CMD_COLS}, d.name AS device_name, d.kind AS device_kind, u.name AS requested_by_name
+       FROM smart_commands c JOIN smart_devices d ON d.id=c.device_id LEFT JOIN users u ON u.id=c.requested_by
+       WHERE c.house_id=$1 ORDER BY c.created_at DESC LIMIT $2`, [houseId, limit])),
+    purge: () => q("DELETE FROM smart_commands WHERE created_at < now() - interval '90 days'"),
+  };
+
+  // ---- ฉากสำเร็จรูปของบ้าน
+  const scenes = {
+    list: (houseId) => many(q('SELECT * FROM resident_scenes WHERE house_id=$1', [houseId])),
+    get: (houseId, key) => one(q('SELECT * FROM resident_scenes WHERE house_id=$1 AND key=$2', [houseId, key])),
+    upsert: (houseId, key, f, userId) => one(q(
+      `INSERT INTO resident_scenes(house_id, key, actions, mode, schedule_time, schedule_days, schedule_on, updated_by, updated_at)
+       VALUES ($1,$2,$3::jsonb,$4,$5,$6::int[],$7,$8,now())
+       ON CONFLICT (house_id, key) DO UPDATE SET actions=$3::jsonb, mode=$4, schedule_time=$5, schedule_days=$6::int[], schedule_on=$7, updated_by=$8, updated_at=now()
+       RETURNING *`, [houseId, key, JSON.stringify(f.actions), f.mode, f.schedule_time, f.schedule_days, f.schedule_on, userId])),
+    markRun: (houseId, key) => q(
+      `INSERT INTO resident_scenes(house_id, key, last_run_at) VALUES ($1,$2,now())
+       ON CONFLICT (house_id, key) DO UPDATE SET last_run_at=now()`, [houseId, key]),
+    /** ฉากที่ตั้งเวลาไว้ตรงกับนาทีนี้ (และยังไม่ได้รันในนาทีนี้) */
+    due: (hhmm, dow) => many(q(
+      `SELECT * FROM resident_scenes WHERE schedule_on AND schedule_time=$1
+         AND (cardinality(schedule_days)=0 OR $2 = ANY(schedule_days))
+         AND (last_run_at IS NULL OR last_run_at < now() - interval '90 seconds')`, [hhmm, dow])),
+  };
+
+  // ---- สมาชิกบ้าน: เจ้าของบ้านเพิ่มคนในครอบครัวด้วยเบอร์โทร
+  const household = {
+    findUserByPhone: (variants) => one(q(`SELECT id, name, phone, status FROM users u WHERE ${PHONE_DIGITS} = ANY($1::text[]) ORDER BY created_at LIMIT 1`, [variants])),
+    /** บัญชีสำหรับลูกบ้านที่ใช้แค่เบอร์โทร (ไม่มีอีเมล/รหัสผ่าน — เข้าเว็บลูกบ้านด้วยเบอร์ + PIN) */
+    createPhoneUser: (name, phone, passwordHash) => one(q(
+      `INSERT INTO users(email, password_hash, name, platform_role, phone) VALUES ($1,$2,$3,'user',$4) RETURNING id, name, phone, status`,
+      [`resident-${phone}-${Date.now().toString(36)}@phone.local`, passwordHash, name, phone])),
+    membership: (userId, houseId) => one(q('SELECT id, role, status FROM memberships WHERE user_id=$1 AND house_id=$2', [userId, houseId])),
+    houseOfUnit: (projectId, unit) => one(q(
+      `SELECT h.id, h.unit_no FROM houses h WHERE h.project_id=$1 AND (lower(h.unit_no)=lower($2) OR lower(coalesce(h.house_no,''))=lower($2)) LIMIT 1`, [projectId, unit])),
+    publicProjects: () => many(q('SELECT id, name FROM projects ORDER BY name')),
+    houseById: (id) => one(q('SELECT id, unit_no, project_id FROM houses WHERE id=$1', [id])),
+    upsertMembership: (userId, houseId, role, expiresAt = null) => q(
+      `INSERT INTO memberships(user_id, house_id, role, status, expires_at) VALUES ($1,$2,$3,'active',$4)
+       ON CONFLICT (user_id, house_id) DO UPDATE SET role=$3, status='active', expires_at=$4`, [userId, houseId, role, expiresAt]),
   };
 
   // ความยินยอม PDPA: เพิ่มอย่างเดียว สถานะปัจจุบัน = แถวล่าสุดของแต่ละ purpose
@@ -77,16 +140,22 @@ export function createResidentRepositories(db) {
 
   // ---- คำขอเปิดใช้งาน/ตั้ง PIN ใหม่ ที่รอหลังบ้านอนุมัติ
   /** นิติบุคคลเห็นเฉพาะคำขอของลูกบ้านในโครงการที่ตัวเองดูแล (scope = user id) · แอดมินเห็นทั้งหมด (scope = null) */
+  const manages = (idx) => `(p.created_by=$${idx}::uuid OR EXISTS (SELECT 1 FROM project_staff s WHERE s.project_id=p.id AND s.user_id=$${idx}::uuid))`;
   const scopeSql = (idx) => `($${idx}::uuid IS NULL OR EXISTS (
       SELECT 1 FROM memberships m JOIN houses h ON h.id=m.house_id JOIN projects p ON p.id=h.project_id
-      WHERE m.user_id=a.user_id AND m.status='active'
-        AND (p.created_by=$${idx}::uuid OR EXISTS (SELECT 1 FROM project_staff s WHERE s.project_id=p.id AND s.user_id=$${idx}::uuid))))`;
-  const ACT_COLS = 'a.id, a.user_id, a.phone, a.purpose, a.status, a.ip, a.user_agent, a.reviewed_at, a.reason, a.expires_at, a.completed_at, a.created_at';
+      WHERE m.user_id=a.user_id AND m.status='active' AND ${manages(idx)})
+    OR EXISTS (SELECT 1 FROM projects p WHERE p.id=a.reg_project_id AND ${manages(idx)}))`;
+  const ACT_COLS = 'a.id, a.user_id, a.phone, a.purpose, a.status, a.ip, a.user_agent, a.reviewed_at, a.reason, a.expires_at, a.completed_at, a.created_at, a.reg_name, a.reg_unit_no, a.reg_relation, a.reg_project_id, a.reg_house_id';
   const activations = {
     create: (r) => one(q(
-      `INSERT INTO resident_activations(user_id, phone, purpose, secret_hash, verify_code, consents, ip, user_agent, expires_at)
-       VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9) RETURNING id, status, expires_at, created_at`,
-      [r.userId, r.phone, r.purpose, r.secretHash, r.code, r.consents ? JSON.stringify(r.consents) : null, r.ip, r.userAgent, r.expiresAt])),
+      `INSERT INTO resident_activations(user_id, phone, purpose, secret_hash, verify_code, consents, ip, user_agent, expires_at,
+         reg_name, reg_project_id, reg_unit_no, reg_house_id, reg_relation)
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id, status, expires_at, created_at`,
+      [r.userId ?? null, r.phone, r.purpose, r.secretHash, r.code, r.consents ? JSON.stringify(r.consents) : null, r.ip, r.userAgent, r.expiresAt,
+        r.reg?.name ?? null, r.reg?.projectId ?? null, r.reg?.unitNo ?? null, r.reg?.houseId ?? null, r.reg?.relation ?? null])),
+    countSinceByPhone: async (phone, since) => Number((await one(q('SELECT count(*) c FROM resident_activations WHERE phone=$1 AND created_at > $2', [phone, since]))).c),
+    cancelOpenByPhone: (phone) => q("UPDATE resident_activations SET status='cancelled' WHERE phone=$1 AND purpose='register' AND status IN ('pending','approved')", [phone]),
+    setUser: (id, userId, houseId) => q('UPDATE resident_activations SET user_id=$2, reg_house_id=coalesce($3, reg_house_id) WHERE id=$1', [id, userId, houseId ?? null]),
     findById: (id) => one(q('SELECT * FROM resident_activations WHERE id=$1', [id])),
     countSince: async (userId, since) => Number((await one(q('SELECT count(*) c FROM resident_activations WHERE user_id=$1 AND created_at > $2', [userId, since]))).c),
     cancelOpen: (userId) => q("UPDATE resident_activations SET status='cancelled' WHERE user_id=$1 AND status IN ('pending','approved')", [userId]),
@@ -109,16 +178,18 @@ export function createResidentRepositories(db) {
     purge: () => q("DELETE FROM resident_activations WHERE created_at < now() - interval '180 days'"),
     /** รายการสำหรับหลังบ้าน (ไม่ส่งรหัสยืนยัน/รหัสลับออกไป) */
     list: async ({ scope = null, status = 'pending', search = '', limit = 50, offset = 0 }) => {
-      const where = `${scopeSql(1)} AND ($2::text = 'all' OR a.status = $2) AND ($3::text = '' OR u.name ILIKE '%'||$3||'%' OR a.phone LIKE '%'||regexp_replace($3,'[^0-9]','','g')||'%')`;
+      const where = `${scopeSql(1)} AND ($2::text = 'all' OR a.status = $2) AND ($3::text = '' OR coalesce(u.name, a.reg_name) ILIKE '%'||$3||'%' OR a.phone LIKE '%'||regexp_replace($3,'[^0-9]','','g')||'%')`;
       const params = [scope, status, search];
       const items = await many(q(
-        `SELECT ${ACT_COLS}, u.name, u.email, r.name AS reviewed_by_name,
+        `SELECT ${ACT_COLS}, coalesce(u.name, a.reg_name) AS name, u.email, r.name AS reviewed_by_name,
+           rp.name AS reg_project, rh.unit_no AS reg_house_unit,
            (SELECT coalesce(json_agg(json_build_object('house_id', h.id, 'unit_no', h.unit_no, 'project', p.name, 'role', m.role) ORDER BY p.name, h.unit_no), '[]'::json)
               FROM memberships m JOIN houses h ON h.id=m.house_id JOIN projects p ON p.id=h.project_id
               WHERE m.user_id=a.user_id AND m.status='active') AS houses
-         FROM resident_activations a JOIN users u ON u.id=a.user_id LEFT JOIN users r ON r.id=a.reviewed_by
+         FROM resident_activations a LEFT JOIN users u ON u.id=a.user_id LEFT JOIN users r ON r.id=a.reviewed_by
+           LEFT JOIN projects rp ON rp.id=a.reg_project_id LEFT JOIN houses rh ON rh.id=a.reg_house_id
          WHERE ${where} ORDER BY (a.status='pending') DESC, a.created_at DESC LIMIT $4 OFFSET $5`, [...params, limit, offset]));
-      const total = Number((await one(q(`SELECT count(*) c FROM resident_activations a JOIN users u ON u.id=a.user_id WHERE ${where}`, params))).c);
+      const total = Number((await one(q(`SELECT count(*) c FROM resident_activations a LEFT JOIN users u ON u.id=a.user_id WHERE ${where}`, params))).c);
       return { items, total };
     },
     countPending: async (scope) => Number((await one(q(
@@ -126,5 +197,5 @@ export function createResidentRepositories(db) {
     inScope: async (id, scope) => !!(await one(q(`SELECT 1 FROM resident_activations a WHERE a.id=$2 AND ${scopeSql(1)}`, [scope, id]))),
   };
 
-  return { residentUsers, otps, rooms, smartDevices, consents, activations };
+  return { residentUsers, otps, rooms, smartDevices, smartCommands, scenes, household, consents, activations };
 }

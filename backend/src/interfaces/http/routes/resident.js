@@ -2,7 +2,7 @@
 const limit = (max, minutes = 1) => ({ config: { rateLimit: { max, timeWindow: `${minutes} minute` } } });
 
 export function registerResidentRoutes(app, { services }) {
-  const { residentAuth, resident, auth, consent } = services;
+  const { residentAuth, resident, auth, consent, residentControl, household } = services;
   const meta = (req) => ({ ip: req.ip, userAgent: req.headers['user-agent'] });
   const a = { preHandler: app.authenticate };
 
@@ -35,6 +35,23 @@ export function registerResidentRoutes(app, { services }) {
   app.get('/resident/cameras', a, (req) => resident.cameras(req.user, req.query));
   app.get('/resident/security/events', a, (req) => resident.securityEvents(req.user, req.query));
   app.get('/resident/notifications', a, (req) => resident.notifications(req.user, req.query));
+
+  // ---- ลงทะเบียนเองสำหรับเบอร์ใหม่ (ไม่ต้องล็อกอิน)
+  app.get('/resident/auth/projects', limit(30), () => residentAuth.projects());
+  app.post('/resident/auth/register', limit(5), (req) => residentAuth.requestRegistration(req.body, meta(req)));
+
+  // ---- ส่วนที่ 2: สั่งงานอุปกรณ์ (ผลยืนยันจากหลังบ้าน) · ส่วนที่ 4: ฉากสำเร็จรูป
+  app.post('/resident/devices/:id/control', { ...a, ...limit(60) }, (req) => residentControl.control(req.user, req.params.id, req.body));
+  app.get('/resident/commands', a, (req) => residentControl.history(req.user, req.query));
+  app.get('/resident/commands/pending', a, (req) => residentControl.pending(req.user, req.query));
+  app.get('/resident/commands/:id', a, (req) => residentControl.command(req.user, req.params.id));
+  app.post('/resident/commands/:id/ack', { ...a, ...limit(120) }, (req) => residentControl.ack(req.user, req.params.id, req.body));
+  app.get('/resident/scenes', a, (req) => residentControl.scenes(req.user, req.query));
+  app.put('/resident/scenes/:key', { ...a, ...limit(30) }, (req) => residentControl.saveScene(req.user, req.params.key, req.query, req.body));
+  app.post('/resident/scenes/:key/run', { ...a, ...limit(20) }, (req) => residentControl.runScene(req.user, req.params.key, req.query));
+
+  // ---- สมาชิกบ้าน: เจ้าของบ้านเพิ่มคนด้วยชื่อ + เบอร์โทร
+  app.post('/resident/members', { ...a, ...limit(10) }, (req) => household.addMember(req.user, req.query, req.body));
 
   // ---- หลังบ้าน: คำขอเปิดใช้งานของลูกบ้าน (แอดมิน / นิติบุคคลของโครงการ)
   app.get('/manage/resident-activations', a, (req) => residentAuth.listActivations(req.user, req.query));

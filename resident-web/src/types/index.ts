@@ -16,7 +16,7 @@ export interface Session {
 }
 
 export interface StartResult {
-  next: 'pin' | 'otp' | 'activate';
+  next: 'pin' | 'otp' | 'activate' | 'register';
   /** วิธีตั้ง PIN ใหม่เมื่อลืม: approval = รอนิติบุคคลอนุมัติ · otp = SMS */
   recovery?: 'approval' | 'otp';
   phone: string;
@@ -28,14 +28,14 @@ export interface ActivationRequest {
   requestId: string;
   secret: string;
   code: string;
-  purpose: 'activate' | 'reset';
+  purpose: 'activate' | 'reset' | 'register';
   status: ActivationState;
   expiresAt: string;
   phone: string;
 }
 export interface ActivationStatus {
   status: ActivationState;
-  purpose: 'activate' | 'reset';
+  purpose: 'activate' | 'reset' | 'register';
   code: string;
   expiresAt: string;
   reason: string | null;
@@ -225,3 +225,66 @@ export interface Legal {
   summary: { icon: string; title: string; text: string }[];
   documents: { terms: LegalDoc; privacy: LegalDoc };
 }
+
+// ---- ส่วนที่ 2: สั่งงานอุปกรณ์
+export type DevicePatch = Partial<{ on: boolean; brightness: number; color: string; temp: number; mode: string; fan: string; position: number }>;
+export type CommandStatus = 'pending' | 'confirmed' | 'failed' | 'unconfirmed';
+export interface DeviceCommand {
+  id: string;
+  device_id: string;
+  patch: DevicePatch;
+  status: CommandStatus;
+  message: string | null;
+  source: string;
+  created_at: string;
+  finished_at: string | null;
+  device_name?: string;
+  device_kind?: DeviceKind;
+  requested_by_name?: string | null;
+  text: string;
+}
+
+// ---- ส่วนที่ 4: ฉาก ความปลอดภัย การแจ้งเตือน
+export interface SceneAction { device_id: string; patch: DevicePatch; device_name?: string; device_kind?: DeviceKind; room?: string | null; text?: string }
+export interface Scene {
+  key: string;
+  name: string;
+  icon: string;
+  desc: string;
+  mode: 'home' | 'away' | 'off' | null;
+  actions: SceneAction[];
+  schedule: { on: boolean; time: string | null; days: number[] };
+  customized: boolean;
+  last_run_at: string | null;
+}
+export interface SceneRunResult { key: string; name: string; results: { device_id: string; status: string; message?: string }[]; modeChanged: boolean; mode: string | null }
+
+export interface EventPage { items: SecurityEvent[]; next: string | null }
+export interface NotifPrefs {
+  event_types: string[];
+  channels: { inapp: boolean; push: boolean; line: boolean };
+  quiet_from: string | null;
+  quiet_to: string | null;
+  away_only: boolean;
+  types: { type: string; label: string; category: string; severity: string; awayOnly?: boolean }[];
+}
+
+// ---- สมาชิกบ้าน + แผนที่ (geofence)
+export interface HouseMember {
+  id: string;           // membership id
+  user_id: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  role: Role;
+  status: 'active' | 'pending' | 'revoked';
+  expires_at: string | null;
+}
+export interface Geofence {
+  geofence: { lat: number; lng: number; radius_m: number; auto_arm: boolean } | null;
+  suggested: { lat: number; lng: number } | null;
+  mode: 'home' | 'away' | 'off';
+  presence: { user_id: string; name?: string; state: 'home' | 'away'; distance_m?: number; updated_at?: string }[];
+  me: { state: 'home' | 'away'; distance_m?: number; updated_at?: string } | null;
+}
+export interface ProjectOption { id: string; name: string }

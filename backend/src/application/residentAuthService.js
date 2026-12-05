@@ -45,7 +45,7 @@ export function weakPin(pin) {
   return null;
 }
 
-export function createResidentAuthService({ residentUsers, otps, activations, consent, access, hasher, tokens, sms, audit, config }) {
+export function createResidentAuthService({ residentUsers, otps, activations, household, consent, access, hasher, tokens, sms, audit, config }) {
   const mode = config.residentActivation === 'otp' ? 'otp' : 'approval';
   const secret = `${config.jwtSecret}:otp`;
   const hashCode = (phone, code) => crypto.createHmac('sha256', secret).update(`${phone}:${code}`).digest('hex');
@@ -60,7 +60,7 @@ export function createResidentAuthService({ residentUsers, otps, activations, co
     if (u) return { phone, user: u };
     if (found.some((x) => x.status === 'suspended')) throw forbidden('บัญชีนี้ถูกระงับ กรุณาติดต่อนิติบุคคล');
     if (found.some((x) => x.pending_houses > 0)) throw forbidden('เบอร์นี้รอการอนุมัติจากเจ้าของบ้านหรือนิติบุคคล');
-    throw notFound('ไม่พบเบอร์นี้ในโครงการ กรุณาติดต่อนิติบุคคลเพื่อลงทะเบียนเบอร์โทร');
+    throw Object.assign(notFound('ไม่พบเบอร์นี้ในโครงการ'), { unregistered: true, phone });
   }
 
   const hashSecret = (s) => crypto.createHmac('sha256', `${config.jwtSecret}:activation`).update(String(s)).digest('hex');
@@ -74,6 +74,25 @@ export function createResidentAuthService({ residentUsers, otps, activations, co
     if (!ok) throw notFound('ไม่พบคำขอ กรุณาส่งคำขอใหม่');
     return a;
   }
+  /** อนุมัติการลงทะเบียน: สร้าง/ใช้บัญชีของเบอร์นี้ + เพิ่มเข้าบ้านตามสิทธิ์ที่นิติบุคคลเลือก */
+  async function approveRegistration(manager, a, { house_id, role } = {}) {
+    const r = ['owner', 'member', 'guest'].includes(role) ? role : a.reg_relation === 'owner' ? 'owner' : 'member';
+    let houseId = a.reg_house_id;
+    if (house_id) {
+      const h = UUID_RE.test(String(house_id)) ? await household.houseById(house_id) : null;
+      if (!h || h.project_id !== a.reg_project_id) throw invalid('บ้านที่เลือกไม่ได้อยู่ในโครงการของคำขอ');
+      await access.requireManagerOfHouse(manager, h.id);
+      houseId = h.id;
+    }
+    if (!houseId) throw invalid('เลือกบ้านของผู้ลงทะเบียน');
+    await access.requireManagerOfHouse(manager, houseId);
+    let u = await household.findUserByPhone(variantsOf(a.phone));
+    if (!u) u = await household.createPhoneUser(a.reg_name, a.phone, await hasher.hash(crypto.randomBytes(24).toString('base64url')));
+    await household.upsertMembership(u.id, houseId, r);
+    await activations.setUser(a.id, u.id, houseId);
+    await audit.log(manager.id, `resident.register.approve.${r}`, u.id).catch(() => {});
+  }
+
   async function managedActivation(user, id) {
     access.requireManagerRole(user);
     if (!UUID_RE.test(String(id || '')) || !(await activations.inScope(id, access.managerScope(user)))) throw notFound('ไม่พบคำขอ');
@@ -104,7 +123,13 @@ export function createResidentAuthService({ residentUsers, otps, activations, co
     normalizePhone,
 
     async start({ phone } = {}) {
-      const { phone: p, user } = await eligibleUser(phone);
+      let found;
+      try { found = await eligibleUser(phone); } catch (e) {
+        // เบอร์ใหม่: ให้ลงทะเบียนเอง (ชื่อ + บ้านเลขที่) แล้วรอนิติบุคคลอนุมัติ
+        if (e.unregistered && mode === 'approval') return { next: 'register', recovery: mode, phone: maskPhone(e.phone), consentRequired: true };
+        throw e;
+      }
+      const { phone: p, user } = found;
       // ไม่ส่งชื่อกลับ — คนที่รู้แค่เบอร์จะไม่เห็นข้อมูลส่วนตัว
       return {
         next: user.pin_hash ? 'pin' : mode === 'otp' ? 'otp' : 'activate',
@@ -219,6 +244,42 @@ export function createResidentAuthService({ residentUsers, otps, activations, co
       return { requestId: row.id, secret, code, purpose: kind, status: 'pending', expiresAt: row.expires_at, phone: maskPhone(p) };
     },
 
+    /** รายชื่อโครงการ (สำหรับฟอร์มลงทะเบียน — ชื่ออย่างเดียว) */
+    projects: () => household.publicProjects(),
+
+    /** เบอร์ใหม่ลงทะเบียนเอง: ชื่อ + โครงการ + บ้านเลขที่ → นิติบุคคลตรวจและอนุมัติ (กำหนดสิทธิ์ในบ้าน) */
+    async requestRegistration({ phone, name, project_id, unit_no, relation, consents } = {}, meta = {}) {
+      if (mode !== 'approval') throw forbidden('ระบบนี้ยังไม่เปิดให้ลงทะเบียนเอง');
+      const p = normalizePhone(phone);
+      if (!p) throw invalid('กรอกเบอร์โทรศัพท์มือถือ 10 หลัก เช่น 0812345678');
+      const existing = await residentUsers.findByPhone(variantsOf(p));
+      if (existing.some((x) => x.active_houses > 0)) throw invalid('เบอร์นี้มีในระบบแล้ว กรุณาเข้าสู่ระบบตามปกติ');
+      const nm = String(name || '').trim().replace(/\s+/g, ' ');
+      if (nm.length < 2 || nm.length > 80) throw invalid('กรอกชื่อ-นามสกุล');
+      const unit = String(unit_no || '').trim();
+      if (!unit || unit.length > 20) throw invalid('กรอกบ้านเลขที่ / เลขแปลง');
+      if (!UUID_RE.test(String(project_id || ''))) throw invalid('เลือกโครงการ');
+      const projects = await household.publicProjects();
+      if (!projects.some((x) => x.id === project_id)) throw invalid('เลือกโครงการ');
+      const house = await household.houseOfUnit(project_id, unit);
+      if (!house) throw invalid('ไม่พบบ้านเลขที่นี้ในโครงการ กรุณาตรวจอีกครั้ง หรือติดต่อนิติบุคคล');
+      const c = consents || {};
+      if (c.terms !== true || c.privacy !== true) throw Object.assign(invalid('กรุณาอ่านและยอมรับเงื่อนไขการใช้งานและประกาศความเป็นส่วนตัวก่อน'), { status: 428 });
+      if ((await activations.countSinceByPhone(p, new Date(Date.now() - 86400e3))) >= ACT_MAX_PER_DAY) throw tooMany('ส่งคำขอบ่อยเกินไป กรุณาติดต่อนิติบุคคลโดยตรง หรือลองใหม่พรุ่งนี้');
+      await activations.cancelOpenByPhone(p);
+      const rel = ['owner', 'family', 'tenant'].includes(relation) ? relation : 'family';
+      const secret = crypto.randomBytes(32).toString('base64url');
+      const code = String(crypto.randomInt(0, 1e4)).padStart(4, '0');
+      const choice = { terms: true, privacy: true, location: c.location === true, marketing: c.marketing === true };
+      const row = await activations.create({
+        userId: null, phone: p, purpose: 'register', secretHash: hashSecret(secret), code,
+        consents: { version: config.pdpaVersion, choice }, ip: meta.ip, userAgent: String(meta.userAgent || '').slice(0, 300),
+        expiresAt: new Date(Date.now() + ACT_PENDING_HOURS * 3600e3),
+        reg: { name: nm, projectId: project_id, unitNo: house.unit_no, houseId: house.id, relation: rel },
+      });
+      return { requestId: row.id, secret, code, purpose: 'register', status: 'pending', expiresAt: row.expires_at, phone: maskPhone(p) };
+    },
+
     /** ลูกบ้านเช็กสถานะคำขอ (ต้องมีรหัสลับของเครื่องที่ส่งคำขอ) */
     async activationStatus({ requestId, secret } = {}) {
       const a = await ownActivation(requestId, secret);
@@ -263,7 +324,8 @@ export function createResidentAuthService({ residentUsers, otps, activations, co
       access.requireManagerRole(user);
       return { pending: await activations.countPending(access.managerScope(user)) };
     },
-    async approveActivation(user, id, { code } = {}) {
+    async approveActivation(user, id, body = {}) {
+      const { code } = body;
       const a = await managedActivation(user, id);
       if (effectiveStatus(a) !== 'pending') throw invalid('คำขอนี้ไม่ได้อยู่ในสถานะรออนุมัติแล้ว');
       const given = String(code || '').replace(/\D/g, '');
@@ -274,9 +336,11 @@ export function createResidentAuthService({ residentUsers, otps, activations, co
         if (r.status === 'rejected') throw invalid('กรอกรหัสผิดหลายครั้ง ระบบยกเลิกคำขอนี้แล้ว ให้ลูกบ้านส่งคำขอใหม่');
         throw invalid(`รหัสยืนยันไม่ตรงกับที่ขึ้นบนจอลูกบ้าน เหลือ ${ACT_CODE_TRIES - r.code_attempts} ครั้ง`);
       }
+      if (a.purpose === 'register') await approveRegistration(user, a, body);
       const ok = await activations.approve(a.id, user.id, new Date(Date.now() + ACT_APPROVED_HOURS * 3600e3));
       if (!ok) throw invalid('คำขอนี้ไม่ได้อยู่ในสถานะรออนุมัติแล้ว');
-      await residentUsers.pinUnlock(a.user_id);
+      const fresh = await activations.findById(a.id);
+      if (fresh.user_id) await residentUsers.pinUnlock(fresh.user_id);
       await audit.log(user.id, `resident.activation.approve.${a.purpose}`, a.id).catch(() => {});
       return { ok: true };
     },

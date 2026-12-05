@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue';
+import { computed, watch } from 'vue';
 import { useDisplay } from 'vuetify';
 import AppSidebar from './AppSidebar.vue';
 import BottomNav from './BottomNav.vue';
@@ -7,12 +7,19 @@ import AppHeader from './AppHeader.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useHouseStore } from '@/stores/house';
 import { useNotificationsStore } from '@/stores/notifications';
+import { useDevicesStore } from '@/stores/devices';
 
 // โครงหน้าจอ: จอใหญ่ = เมนูซ้าย · มือถือ = เมนูล่าง
 const { mdAndUp } = useDisplay();
 const auth = useAuthStore();
 const house = useHouseStore();
 const notes = useNotificationsStore();
+const devices = useDevicesStore();
+
+// ผลการสั่งงาน (สำเร็จ / ไม่สำเร็จ / อุปกรณ์ไม่ตอบ) แสดงเป็นแถบด้านล่าง
+const toastOpen = computed({ get: () => !!devices.toast, set: (v) => { if (!v) devices.toast = null; } });
+// เปลี่ยนบ้าน → ฟังข้อมูลเรียลไทม์ของบ้านใหม่
+watch(() => house.currentId, (id) => { if (id && auth.loggedIn) devices.wire(); });
 
 // โหลดข้อมูลบ้านหลังปลดล็อก PIN แล้วเท่านั้น
 watch(() => auth.loggedIn && !auth.locked, async (ready) => {
@@ -20,6 +27,7 @@ watch(() => auth.loggedIn && !auth.locked, async (ready) => {
   try {
     await house.loadHouses();
     if (house.currentId) await Promise.all([house.loadDashboard(), notes.load(house.currentId).catch(() => {})]);
+    devices.wire();
   } catch (e) {
     house.error = (e as Error).message;
   }
@@ -38,6 +46,9 @@ watch(() => auth.loggedIn && !auth.locked, async (ready) => {
       <slot />
     </main>
     <BottomNav v-if="!mdAndUp" />
+    <v-snackbar v-model="toastOpen" :color="devices.toast?.color" :timeout="3500" location="top" rounded="pill">
+      {{ devices.toast?.text }}
+    </v-snackbar>
   </div>
 </template>
 

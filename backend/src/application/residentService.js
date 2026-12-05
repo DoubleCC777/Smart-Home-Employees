@@ -99,6 +99,7 @@ export function createResidentService({ rooms, smartDevices, projects, devices, 
   });
 
   return {
+    presentDevice: (d) => presentDevice(d),
     ensureHouse,
 
     async houses(user) {

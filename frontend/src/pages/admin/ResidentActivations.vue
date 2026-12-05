@@ -18,11 +18,15 @@ const t = useServerTable('/manage/resident-activations', filters, { size: 20 });
 const sub = computed(() => (filters.value.status === 'pending' ? `รออนุมัติ ${t.total.value} คำขอ` : `${t.total.value} รายการ`));
 
 const dlg = ref(false); const cur = ref(null); const code = ref(''); const saving = ref(false); const err = ref('');
-function openApprove(item) { cur.value = item; code.value = ''; err.value = ''; dlg.value = true; }
+// ลงทะเบียนเอง: นิติบุคคลกำหนดสิทธิ์ในบ้าน (ค่าเริ่มต้นตามที่ผู้ลงทะเบียนเลือก)
+const regRole = ref('member');
+const RELATION = { owner: 'เจ้าของบ้าน', family: 'สมาชิกครอบครัว', tenant: 'ผู้เช่า' };
+const PURPOSE = { activate: ['เปิดใช้งานครั้งแรก', 'primary'], reset: ['ลืม PIN / ตั้งใหม่', 'secondary'], register: ['ลงทะเบียนใหม่', 'deep-purple'] };
+function openApprove(item) { cur.value = item; code.value = ''; err.value = ''; regRole.value = item.reg_relation === 'owner' ? 'owner' : 'member'; dlg.value = true; }
 async function approve() {
   saving.value = true; err.value = '';
   try {
-    await post(`/manage/resident-activations/${cur.value.id}/approve`, { code: code.value });
+    await post(`/manage/resident-activations/${cur.value.id}/approve`, { code: code.value, ...(cur.value.purpose === 'register' ? { role: regRole.value } : {}) });
     toast.ok(`อนุมัติ ${cur.value.name} แล้ว — ลูกบ้านตั้ง PIN ได้ทันที`);
     dlg.value = false; t.load();
   } catch (e) { err.value = e.message; if (/ยกเลิก/.test(e.message)) t.load(); } finally { saving.value = false; }
@@ -69,12 +73,13 @@ onBeforeUnmount(() => clearInterval(timer));
         <div class="grow">
           <div class="d-flex flex-wrap align-center ga-2">
             <span class="font-weight-bold">{{ item.name }}</span>
-            <v-chip size="x-small" variant="tonal" :color="item.purpose === 'reset' ? 'secondary' : 'primary'">{{ item.purpose === 'reset' ? 'ลืม PIN / ตั้งใหม่' : 'เปิดใช้งานครั้งแรก' }}</v-chip>
+            <v-chip size="x-small" variant="tonal" :color="PURPOSE[item.purpose]?.[1]">{{ PURPOSE[item.purpose]?.[0] }}</v-chip>
             <v-chip size="x-small" variant="tonal" :color="STATUS[item.status]?.[1]">{{ STATUS[item.status]?.[0] }}</v-chip>
           </div>
           <div class="text-body-2 mt-1"><v-icon size="16">mdi-phone</v-icon> <a :href="`tel:${item.phone}`" class="phone">{{ fmtPhone(item.phone) }}</a></div>
           <div class="text-body-2" style="opacity:.75">
             <span v-for="(h, i) in item.houses" :key="h.house_id">{{ i ? ' · ' : '' }}บ้าน {{ h.unit_no }} {{ h.project }} ({{ HOUSE_ROLE[h.role] }})</span>
+            <span v-if="item.purpose === 'register'">แจ้งว่าเป็น<b>{{ RELATION[item.reg_relation] || 'ลูกบ้าน' }}</b> บ้าน {{ item.reg_house_unit || item.reg_unit_no }} · {{ item.reg_project }}</span>
           </div>
           <div class="text-caption mt-1" style="opacity:.6">
             ส่งคำขอ {{ ago(item.created_at) }} ({{ dateTime(item.created_at) }}) จาก {{ device(item.user_agent) }}
@@ -99,7 +104,11 @@ onBeforeUnmount(() => clearInterval(timer));
       <div class="text-body-2 mt-1" style="opacity:.8">
         1) โทร <a :href="`tel:${cur.phone}`" class="phone">{{ fmtPhone(cur.phone) }}</a> (เบอร์ที่ลงทะเบียนไว้)<br>
         2) ขอรหัส 4 หลักที่ขึ้นบนจอของลูกบ้าน แล้วกรอกด้านล่าง
+        <template v-if="cur.purpose === 'register'"><br>3) ตรวจว่าเป็นลูกบ้านของบ้าน {{ cur.reg_house_unit || cur.reg_unit_no }} จริง แล้วเลือกสิทธิ์</template>
       </div>
+      <v-btn-toggle v-if="cur.purpose === 'register'" v-model="regRole" mandatory divided density="comfortable" color="primary" class="mt-3">
+        <v-btn value="owner">เจ้าของบ้าน</v-btn><v-btn value="member">สมาชิก</v-btn><v-btn value="guest">ผู้เข้าชั่วคราว</v-btn>
+      </v-btn-toggle>
       <v-otp-input v-model="code" length="4" type="number" class="my-4" autofocus :disabled="saving" @finish="approve" />
       <v-alert v-if="err" type="error" variant="tonal" density="compact" class="mb-3">{{ err }}</v-alert>
       <div class="d-flex justify-end ga-2"><v-btn variant="text" @click="dlg = false">ยกเลิก</v-btn><v-btn color="success" variant="elevated" :loading="saving" :disabled="code.length !== 4" @click="approve">ยืนยันอนุมัติ</v-btn></div>
