@@ -110,14 +110,14 @@ export const layoutApi = {
 
 // ---------------- ตัวเชื่อมอุปกรณ์สมาร์ทโฮม (Home Assistant · MQTT · Webhook · ฮับ) ----------------
 export interface ConnectorField { key: string; label: string; type: 'url' | 'text' | 'password' | 'select'; required?: boolean; secret?: boolean; placeholder?: string; options?: [string, string][]; default?: string }
-export interface ConnectorKind { kind: string; label: string; icon: string; desc: string; help: string; fields: ConnectorField[]; discover: boolean; manual: boolean; generated: boolean }
+export interface ConnectorKind { kind: string; label: string; icon: string; desc: string; help: string; fields: ConnectorField[]; discover: boolean; manual: boolean; generated: boolean; managed_available?: boolean }
 export interface DeviceTypeInfo { kind: string; label: string; sensor: boolean; controls: string[] }
 export interface Integration {
   id: string; kind: string; name: string; label: string; icon: string; status: 'new' | 'ok' | 'error' | 'disabled';
-  last_error: string | null; last_sync_at: string | null; devices?: number; config: Record<string, string>; has_secret: boolean; discover: boolean; manual: boolean;
+  last_error: string | null; last_sync_at: string | null; devices?: number; config: Record<string, string>; has_secret: boolean; discover: boolean; manual: boolean; managed?: boolean;
 }
 export interface IntegrationOnce { secret: string; report_path: string; pending_path?: string; ack_path?: string }
-export interface Discovered { external_id: string; name: string; kind: string; state: Record<string, unknown>; online: boolean; imported: boolean; label: string }
+export interface Discovered { external_id: string; name: string; kind: string; state: Record<string, unknown>; online: boolean; imported: boolean; label: string; via?: string }
 export interface ImportItem { external_id: string; name: string; kind: string; room_id?: string | null; state?: Record<string, unknown> }
 const P = (houseId: string) => ({ params: { house_id: houseId } });
 export const integrationsApi = {
@@ -132,4 +132,5 @@ export const integrationsApi = {
   import: async (id: string, items: ImportItem[]) => (await http.post<{ imported: number }>(`/resident/integrations/${id}/import`, { items })).data,
   updateDevice: async (id: string, body: { name?: string; room_id?: string | null }) => (await http.put(`/resident/devices/${id}`, body)).data,
   removeDevice: async (id: string) => (await http.delete(`/resident/devices/${id}`)).data,
+  hubClaim: async (houseId: string, code: string, name?: string) => (await http.post<Integration>('/resident/integrations/hub/claim', { code, name }, P(houseId))).data,
 };

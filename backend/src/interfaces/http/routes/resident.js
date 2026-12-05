@@ -72,6 +72,7 @@ export function registerResidentRoutes(app, { services }) {
   app.put('/resident/integrations/:id', { ...a, ...limit(20) }, (req) => ig.update(req.user, req.params.id, req.body));
   app.delete('/resident/integrations/:id', { ...a, ...limit(20) }, (req) => ig.remove(req.user, req.params.id));
   app.post('/resident/integrations/:id/test', { ...a, ...limit(20) }, (req) => ig.test(req.user, req.params.id));
+  app.post('/resident/integrations/hub/claim', { ...a, ...limit(10) }, (req) => ig.hubClaim(req.user, req.query, req.body));
   app.get('/resident/integrations/:id/discover', { ...a, ...limit(20) }, (req) => ig.discover(req.user, req.params.id));
   app.post('/resident/integrations/:id/import', { ...a, ...limit(20), bodyLimit: 256 * 1024 }, (req) => ig.importDevices(req.user, req.params.id, req.body));
   app.put('/resident/devices/:id', { ...a, ...limit(30) }, (req) => ig.updateDevice(req.user, req.params.id, req.body));
@@ -87,10 +88,19 @@ export function registerResidentRoutes(app, { services }) {
     pub.post('/integrations/:id/report', limit(600), (req) => ig.inboundReport(req.params.id, req.headers, req.rawBody || '', req.body));
     pub.get('/integrations/:id/hub/pending', limit(120), (req) => ig.hubPending(req.params.id, req.headers));
     pub.post('/integrations/:id/hub/ack', limit(600), (req) => ig.hubAck(req.params.id, req.headers, req.body));
+    pub.post('/integrations/:id/hub/discovered', limit(30), (req) => ig.hubDiscovered(req.params.id, req.headers, req.body));
+    pub.post('/hub-pair/announce', limit(30), (req) => ig.hubAnnounce(req.body));
+    pub.get('/hub-pair/status', limit(120), (req) => ig.hubPairStatus(req.query));
   });
 
   // ---- สมาชิกบ้าน: เจ้าของบ้านเพิ่มคนด้วยชื่อ + เบอร์โทร
   app.post('/resident/members', { ...a, ...limit(10) }, (req) => household.addMember(req.user, req.query, req.body));
+
+  // ---- หลังบ้าน (แอดมิน): จับคู่บัญชี Smart Life/Tuya ของลูกบ้านกับบ้าน
+  app.get('/manage/tuya/status', a, (req) => ig.tuyaStatus(req.user));
+  app.get('/manage/tuya/accounts', { ...a, ...limit(20) }, (req) => ig.tuyaAccounts(req.user));
+  app.post('/manage/tuya/assign', { ...a, ...limit(30) }, (req) => ig.tuyaAssign(req.user, req.body));
+  app.delete('/manage/tuya/assign/:id', a, (req) => ig.tuyaUnassign(req.user, req.params.id));
 
   // ---- หลังบ้าน: คำขอเปิดใช้งานของลูกบ้าน (แอดมิน / นิติบุคคลของโครงการ)
   app.get('/manage/resident-activations', a, (req) => residentAuth.listActivations(req.user, req.query));

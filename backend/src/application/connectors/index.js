@@ -4,8 +4,9 @@ import homeassistant from './homeassistant.js';
 import mqtt from './mqtt.js';
 import webhook from './webhook.js';
 import hub from './hub.js';
+import tuya from './tuya.js';
 
-export const CONNECTORS = { homeassistant, mqtt, webhook, hub };
+export const CONNECTORS = { tuya, homeassistant, mqtt, webhook, hub };
 export const connectorOf = (kind) => CONNECTORS[kind] || null;
 export const connectorCatalog = () => Object.values(CONNECTORS).map((c) => ({
   kind: c.kind, label: c.label, icon: c.icon, desc: c.desc, help: c.help,

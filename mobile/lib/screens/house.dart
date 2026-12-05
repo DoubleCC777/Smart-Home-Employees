@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import '../api.dart';
 import '../widgets/common.dart';
+import 'discover.dart';
 
 class HouseScreen extends StatelessWidget {
   final String id, title;
   const HouseScreen({required this.id, required this.title});
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 4,
+        length: 5,
         child: Scaffold(
           appBar: AppBar(
             title: Text(title),
@@ -18,9 +19,10 @@ class HouseScreen extends StatelessWidget {
               Tab(icon: Icon(Icons.videocam_outlined), text: 'เหตุการณ์'),
               Tab(icon: Icon(Icons.bolt), text: 'ไฟฟ้า'),
               Tab(icon: Icon(Icons.my_location), text: 'Geofence'),
-            ]),
+              Tab(icon: Icon(Icons.add_link), text: 'เพิ่มอุปกรณ์'),
+            ], isScrollable: true),
           ),
-          body: TabBarView(children: [OverviewTab(id), EventsTab(id), EnergyTab(id), GeofenceTab(id)]),
+          body: TabBarView(children: [OverviewTab(id), EventsTab(id), EnergyTab(id), GeofenceTab(id), DiscoverTab(id)]),
         ),
       );
 }

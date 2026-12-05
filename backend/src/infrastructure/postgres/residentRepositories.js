@@ -259,6 +259,8 @@ export function createResidentRepositories(db) {
   const integrations = {
     list: (houseId) => many(q(`SELECT ${IG_COLS}, (SELECT count(*) FROM smart_devices d WHERE d.integration_id=i.id)::int AS devices FROM integrations i WHERE house_id=$1 ORDER BY created_at`, [houseId])),
     get: (id) => one(q(`SELECT ${IG_COLS} FROM integrations WHERE id=$1`, [id])),
+    managedTuya: () => many(q(`SELECT i.id, i.house_id, i.config->>'uid' AS uid, h.unit_no, p.name AS project FROM integrations i
+      JOIN houses h ON h.id=i.house_id LEFT JOIN projects p ON p.id=h.project_id WHERE i.kind='tuya' AND i.config->>'managed'='1' ORDER BY p.name, h.unit_no`)),
     allOfKinds: (kinds) => many(q(`SELECT ${IG_COLS} FROM integrations WHERE kind = ANY($1::text[]) AND status <> 'disabled'`, [kinds])),
     create: (r) => one(q(`INSERT INTO integrations(house_id, kind, name, config, secret, created_by) VALUES ($1,$2,$3,$4::jsonb,$5,$6) RETURNING ${IG_COLS}`,
       [r.houseId, r.kind, r.name, JSON.stringify(r.config || {}), r.secret || null, r.userId || null])),

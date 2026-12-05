@@ -1,0 +1,11 @@
+{
+  "name": "smarthome-hub",
+  "version": "1.0.0",
+  "description": "กล่องฮับในบ้านสำหรับ Smart Home 3 in 1 — ค้นหาอุปกรณ์ใน WiFi บ้านและรับคำสั่งจากเว็บ (ไม่ต้องเปิดพอร์ต)",
+  "type": "module",
+  "main": "hub.js",
+  "bin": { "smarthome-hub": "hub.js" },
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node hub.js", "test": "node --test" },
+  "license": "UNLICENSED"
+}

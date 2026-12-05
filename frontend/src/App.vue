@@ -57,6 +57,7 @@ const sections = computed(() => {
         { title: 'โครงการ', icon: 'mdi-office-building-outline', to: '/manage/projects' },
         { title: 'บ้านทั้งหมด', icon: 'mdi-home-group', to: '/manage/houses' },
         { title: 'อุปกรณ์ทั้งระบบ', icon: 'mdi-cctv', to: '/manage/devices', count: counts.value.offline },
+        { title: 'บัญชี Smart Life / Tuya', icon: 'mdi-cellphone-link', to: '/admin/tuya' },
       ] },
       { title: 'ขั้นที่ 4–5 · ลูกค้า', items: [
         { title: 'คำขอเปิดใช้งานลูกบ้าน', icon: 'mdi-account-check-outline', to: '/manage/activations', count: counts.value.activations, hot: true },

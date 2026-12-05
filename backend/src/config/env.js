@@ -42,6 +42,11 @@ export const config = Object.freeze({
   // ตัวเชื่อมอุปกรณ์: กุญแจเข้ารหัสค่าลับ (ไม่ตั้ง = ใช้ JWT_SECRET) · อนุญาตที่อยู่ในวงแลน (ใช้ทดสอบ/ติดตั้งในบ้านเท่านั้น)
   integrationKey: env.INTEGRATION_KEY || '',
   integrationsAllowPrivate: env.INTEGRATIONS_ALLOW_PRIVATE === '1',
+  // บัญชี Tuya ของโครงการ (ไม่บังคับ): แอดมินจับคู่บัญชี Smart Life ของลูกบ้านกับบ้านได้ ลูกบ้านไม่ต้องมีคีย์เอง
+  tuyaAccessId: env.TUYA_ACCESS_ID || '',
+  tuyaAccessSecret: env.TUYA_ACCESS_SECRET || '',
+  tuyaRegion: env.TUYA_REGION || 'us',
+  tuyaBaseOverride: env.TUYA_BASE_URL || '',
   pgUrl: env.PG_URL || '',
   pgSsl: env.PG_SSL === '1',
   mongoUrl: env.MONGO_URL || '',

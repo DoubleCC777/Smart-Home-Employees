@@ -6,6 +6,7 @@ import {
   integrationsApi, type ConnectorKind, type DeviceTypeInfo, type Discovered, type Integration, type IntegrationOnce,
 } from '@/services/features.service';
 import { kindInfo } from '@/utils/deviceTypes';
+import { guides, type Guide, type GuideAction } from '@/utils/connectGuides';
 import { timeAgo } from '@/utils/format';
 
 /**
@@ -26,6 +27,36 @@ const busyId = ref('');
 const typeItems = computed(() => types.value.map((t) => ({ value: t.kind, title: t.label, sensor: t.sensor })));
 const roomItems = computed(() => [{ value: null as string | null, title: 'ยังไม่ระบุห้อง' }, ...house.rooms.map((r) => ({ value: r.id as string | null, title: r.name }))]);
 const STATUS: Record<string, [string, string]> = { ok: ['เชื่อมต่อแล้ว', 'ok'], new: ['รอระบบในบ้านเชื่อมเข้ามา', 'info'], error: ['มีปัญหา', 'bad'], disabled: ['ปิดอยู่', 'info'] };
+const managedTuya = computed(() => !!connectors.value.find((c) => c.kind === 'tuya')?.managed_available);
+const guideList = computed(() => guides(managedTuya.value));
+const guide = ref<Guide | null>(null);
+const advanced = ref<number | undefined>(undefined);
+function runAction(a: GuideAction) {
+  guide.value = null;
+  if (a === 'hub') return openHub();
+  if (a === 'tuya-managed') { toast.value = 'เมื่อนิติบุคคลจับคู่แล้ว ตัวเชื่อม Smart Life จะขึ้นในหน้านี้'; return; }
+  const kind = a === 'tuya-own' ? 'tuya' : a.slice(5);
+  const c = connectors.value.find((x) => x.kind === kind);
+  if (c) openCreate(c);
+}
+
+// ---------- จับคู่กล่องฮับด้วยรหัส
+const hubDlg = ref(false);
+const hubCode = ref('');
+const hubName = ref('กล่องฮับในบ้าน');
+const hubErr = ref('');
+const fmtCode = (v: string) => { const c = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); return c.length > 3 ? `${c.slice(0, 3)}-${c.slice(3)}` : c; };
+function openHub() { hubCode.value = ''; hubErr.value = ''; hubDlg.value = true; }
+async function claimHub() {
+  saving.value = true; hubErr.value = '';
+  try {
+    const r = await integrationsApi.hubClaim(house.currentId, hubCode.value.replace(/-/g, ''), hubName.value);
+    hubDlg.value = false; toast.value = 'จับคู่กล่องแล้ว — กำลังรอกล่องค้นหาอุปกรณ์ในบ้าน';
+    await load();
+    openDiscover(list.value.find((x) => x.id === r.id) || r, true);
+  } catch (e) { hubErr.value = msg(e); } finally { saving.value = false; }
+}
+
 const root = () => new URL(API_BASE, location.origin).href.replace(/\/api\/?$/, '');
 const msg = (e: unknown) => (e as Error).message;
 
@@ -43,7 +74,7 @@ const refreshHouse = () => house.loadDashboard();
 
 // ---------- เพิ่ม/แก้ตัวเชื่อม
 const formDlg = ref(false);
-const form = ref<{ id?: string; kind: string; name: string; config: Record<string, string> }>({ kind: '', name: '', config: {} });
+const form = ref<{ id?: string; kind: string; name: string; config: Record<string, string>; managed?: boolean }>({ kind: '', name: '', config: {} });
 const formConn = computed(() => connectors.value.find((c) => c.kind === form.value.kind));
 const saving = ref(false);
 const formErr = ref('');
@@ -53,14 +84,14 @@ function openCreate(c: ConnectorKind) {
   formErr.value = ''; formDlg.value = true;
 }
 function openEdit(i: Integration) {
-  form.value = { id: i.id, kind: i.kind, name: i.name, config: { ...i.config } };
+  form.value = { id: i.id, kind: i.kind, name: i.name, config: { ...i.config }, managed: !!i.managed };
   formErr.value = ''; formDlg.value = true;
 }
 async function saveForm() {
   saving.value = true; formErr.value = '';
   try {
     if (form.value.id) {
-      await integrationsApi.update(form.value.id, { name: form.value.name, config: form.value.config });
+      await integrationsApi.update(form.value.id, { name: form.value.name, config: form.value.managed ? {} : form.value.config });
       toast.value = 'บันทึกแล้ว';
     } else {
       const r = await integrationsApi.create(house.currentId, { kind: form.value.kind, name: form.value.name, config: form.value.config });
@@ -95,12 +126,22 @@ const discErr = ref('');
 const importing = ref(false);
 const discFilter = ref('');
 const shown = computed(() => found.value.filter((d) => !discFilter.value || `${d.name} ${d.external_id} ${d.label}`.toLowerCase().includes(discFilter.value.toLowerCase())));
+const emptyMsg = computed(() => (discFor.value?.kind === 'hub'
+  ? 'กล่องยังไม่พบอุปกรณ์ใน WiFi บ้าน — รองรับ Shelly, Tasmota, WLED · เปิดหน้าเว็บของกล่องแล้วกด "ค้นหาอุปกรณ์อีกครั้ง"'
+  : 'ไม่พบอุปกรณ์ — ตรวจว่าอุปกรณ์ออนไลน์อยู่ในระบบปลายทาง แล้วลองใหม่'));
 const picked = computed(() => found.value.filter((d) => d.pick && !d.imported));
-async function openDiscover(i: Integration) {
+async function openDiscover(i: Integration, waitForHub = false) {
   discFor.value = i; discDlg.value = true; discErr.value = ''; found.value = []; discFilter.value = '';
   discLoading.value = true;
-  try { found.value = (await integrationsApi.discover(i.id)).map((d) => ({ ...d, pick: false, room_id: null })); }
-  catch (e) { discErr.value = msg(e); } finally { discLoading.value = false; }
+  try {
+    // กล่องฮับเพิ่งจับคู่: รอกล่องสแกน WiFi บ้านแล้วส่งรายการมา (สูงสุด ~1 นาที)
+    for (let n = 0; n < (waitForHub ? 20 : 1); n++) {
+      if (n) await new Promise((r) => setTimeout(r, 3000));
+      if (!discDlg.value) return;
+      found.value = (await integrationsApi.discover(i.id)).map((d) => ({ ...d, pick: !d.imported && waitForHub, room_id: null }));
+      if (found.value.length) break;
+    }
+  } catch (e) { discErr.value = msg(e); } finally { discLoading.value = false; }
 }
 function toggleAll() { const v = !picked.value.length; found.value.forEach((d) => { if (!d.imported) d.pick = v; }); }
 async function doImport() {
@@ -178,24 +219,70 @@ async function copy(t: string) { try { await navigator.clipboard.writeText(t); t
       </div>
     </section>
 
-    <!-- เพิ่มตัวเชื่อม -->
+    <!-- เพิ่มอุปกรณ์: เลือกตามแอปที่ใช้ -->
     <section v-if="isOwner">
-      <div class="sec">{{ list.length ? 'เพิ่มตัวเชื่อมอื่น' : 'เลือกวิธีเชื่อมต่อ' }}</div>
-      <div class="cards">
-        <button v-for="c in connectors" :key="c.kind" class="glass card pick" @click="openCreate(c)">
-          <div class="d-flex align-center ga-3 mb-2">
-            <div class="ic"><v-icon>{{ c.icon }}</v-icon></div>
-            <div class="nm">{{ c.label }}</div>
-            <v-icon class="ml-auto muted">mdi-chevron-right</v-icon>
-          </div>
-          <div class="muted text-body-2 text-left">{{ c.desc }}</div>
+      <div class="sec">{{ list.length ? 'เพิ่มอุปกรณ์จากแอปอื่น' : 'อุปกรณ์ของคุณใช้แอปอะไร?' }}</div>
+      <div class="muted text-body-2 mb-3">ดูจากแอปที่ใช้ตั้งค่าอุปกรณ์ตอนซื้อมา (หรือที่กล่อง/คู่มือ) — ไม่แน่ใจให้เลือก Smart Life เพราะอุปกรณ์ส่วนใหญ่ในไทยใช้แอปนี้</div>
+      <div class="apps">
+        <button v-for="g in guideList" :key="g.key" class="glass app" @click="guide = g">
+          <span class="app-ic" :style="{ background: g.color }"><v-icon color="white" size="26">{{ g.icon }}</v-icon></span>
+          <span class="app-t">{{ g.label }}</span>
+          <span class="muted app-s">{{ g.sub }}</span>
         </button>
       </div>
-      <div class="muted text-caption mt-3">
-        ไม่แน่ใจว่าจะใช้แบบไหน? อุปกรณ์ในแอป Tuya/Smart Life, Xiaomi, Sonoff, Philips Hue, Matter, Zigbee → ผ่าน Home Assistant ·
-        ESP32/Tasmota/Zigbee2MQTT → MQTT · Node-RED/n8n หรือคลาวด์ยี่ห้ออื่น → Webhook · Raspberry Pi ในบ้านที่ไม่เปิดพอร์ต → ฮับในบ้าน
-      </div>
+      <v-expansion-panels v-model="advanced" class="mt-4 adv" flat>
+        <v-expansion-panel class="glass">
+          <v-expansion-panel-title>ตัวเชื่อมทั้งหมด (ผู้ใช้ขั้นสูง)</v-expansion-panel-title>
+          <v-expansion-panel-text>
+            <div class="cards">
+              <button v-for="c in connectors" :key="c.kind" class="glass card pick" @click="openCreate(c)">
+                <div class="d-flex align-center ga-3 mb-2">
+                  <div class="ic"><v-icon>{{ c.icon }}</v-icon></div>
+                  <div class="nm">{{ c.label }}</div>
+                  <v-icon class="ml-auto muted">mdi-chevron-right</v-icon>
+                </div>
+                <div class="muted text-body-2 text-left">{{ c.desc }}</div>
+              </button>
+            </div>
+          </v-expansion-panel-text>
+        </v-expansion-panel>
+      </v-expansion-panels>
     </section>
+
+    <!-- คู่มือทีละขั้น -->
+    <v-dialog :model-value="!!guide" max-width="520" @update:model-value="guide = null">
+      <div v-if="guide" class="glass glass-strong pa-5">
+        <div class="d-flex align-center ga-3 mb-4">
+          <span class="app-ic" :style="{ background: guide.color }"><v-icon color="white" size="26">{{ guide.icon }}</v-icon></span>
+          <div><div class="dh mb-0">{{ guide.label }}</div><div class="muted text-body-2">{{ guide.sub }}</div></div>
+        </div>
+        <ol class="steps">
+          <li v-for="(st, n) in guide.steps" :key="n"><span class="num">{{ n + 1 }}</span><span>{{ st }}</span></li>
+        </ol>
+        <div v-if="guide.note" class="note mt-3"><v-icon size="18">mdi-information-outline</v-icon> {{ guide.note }}</div>
+        <div class="d-flex flex-wrap justify-end ga-2 mt-4">
+          <v-btn variant="text" @click="guide = null">ปิด</v-btn>
+          <v-btn v-for="a in guide.actions" :key="a.label" :color="a.primary ? 'primary' : undefined" :variant="a.primary ? 'flat' : 'tonal'" @click="runAction(a.do)">{{ a.label }}</v-btn>
+        </div>
+      </div>
+    </v-dialog>
+
+    <!-- จับคู่กล่องฮับ -->
+    <v-dialog v-model="hubDlg" max-width="420">
+      <div class="glass glass-strong pa-5">
+        <div class="dh">จับคู่กล่องฮับ</div>
+        <p class="muted text-body-2">กรอกรหัส 6 ตัวที่ขึ้นบนหน้าจอกล่อง (หรือหน้าเว็บของกล่อง http://&lt;ที่อยู่กล่อง&gt;:8780)</p>
+        <input :value="hubCode" class="code-in" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="7" placeholder="ABC-123" aria-label="รหัสจับคู่กล่องฮับ"
+          @input="hubCode = fmtCode(($event.target as HTMLInputElement).value)" @keydown.enter="hubCode.length === 7 && claimHub()" />
+        <v-text-field v-model="hubName" label="ชื่อกล่อง" maxlength="60" class="mt-3" />
+        <div v-if="hubErr" class="err">{{ hubErr }}</div>
+        <div class="d-flex justify-end ga-2 mt-2">
+          <v-btn variant="text" @click="hubDlg = false">ยกเลิก</v-btn>
+          <v-btn color="primary" :disabled="hubCode.length !== 7" :loading="saving" @click="claimHub">จับคู่</v-btn>
+        </div>
+      </div>
+    </v-dialog>
+
     <div v-if="!isOwner && !list.length && !loading" class="glass card muted">บ้านนี้ยังไม่ได้เชื่อมอุปกรณ์จริง</div>
 
     <!-- ฟอร์มตัวเชื่อม -->
@@ -207,7 +294,8 @@ async function copy(t: string) { try { await navigator.clipboard.writeText(t); t
         </div>
         <p class="muted text-body-2">{{ formConn.help }}</p>
         <v-text-field v-model="form.name" label="ชื่อที่แสดง" maxlength="60" />
-        <template v-for="f in formConn.fields" :key="f.key">
+        <div v-if="form.managed" class="note mb-2"><v-icon size="18">mdi-shield-check-outline</v-icon> ตั้งค่าโดยนิติบุคคล — เปลี่ยนได้เฉพาะชื่อ</div>
+        <template v-for="f in (form.managed ? [] : formConn.fields)" :key="f.key">
           <v-select v-if="f.type === 'select'" v-model="form.config[f.key]" :label="f.label" :items="(f.options || []).map(([value, title]) => ({ value, title }))" />
           <v-text-field v-else v-model="form.config[f.key]" :label="f.label + (f.required ? ' *' : '')" :type="f.type === 'password' ? 'password' : 'text'"
             :placeholder="f.secret && form.id ? 'เว้นว่าง = ใช้ค่าเดิม' : f.placeholder" autocomplete="off" spellcheck="false" />
@@ -249,17 +337,17 @@ async function copy(t: string) { try { await navigator.clipboard.writeText(t); t
     <v-dialog v-model="discDlg" max-width="760" scrollable>
       <div class="glass glass-strong pa-5 disc">
         <div class="dh">อุปกรณ์ที่พบใน {{ discFor?.name }}</div>
-        <div v-if="discLoading" class="text-center py-8"><v-progress-circular indeterminate color="primary" /><div class="muted mt-2">กำลังค้นหา…</div></div>
+        <div v-if="discLoading" class="text-center py-8"><v-progress-circular indeterminate color="primary" /><div class="muted mt-2">{{ discFor?.kind === 'hub' ? 'กำลังรอกล่องค้นหาอุปกรณ์ใน WiFi บ้าน…' : 'กำลังค้นหา…' }}</div></div>
         <template v-else>
           <v-text-field v-if="found.length > 6" v-model="discFilter" density="compact" prepend-inner-icon="mdi-magnify" label="กรองรายการ" hide-details class="mb-2" />
-          <div v-if="!found.length && !discErr" class="muted py-4">ไม่พบอุปกรณ์ — ตรวจว่าอุปกรณ์ออนไลน์อยู่ในระบบปลายทาง แล้วลองใหม่</div>
+          <div v-if="!found.length && !discErr" class="muted py-4">{{ emptyMsg }}</div>
           <div class="dlist">
             <div v-for="d in shown" :key="d.external_id" class="drow" :class="{ done: d.imported }">
               <v-checkbox-btn v-model="d.pick" :disabled="d.imported" :aria-label="`เลือก ${d.name}`" />
               <v-icon :color="kindInfo(d.kind).color">{{ kindInfo(d.kind).icon }}</v-icon>
               <div class="grow min-w-0">
                 <input v-model="d.name" class="inp" :disabled="d.imported" :aria-label="`ชื่อของ ${d.external_id}`" maxlength="60" />
-                <div class="muted text-caption ell">{{ d.external_id }}<template v-if="d.imported"> · นำเข้าแล้ว</template><template v-else-if="!d.online"> · ออฟไลน์</template></div>
+                <div class="muted text-caption ell"><template v-if="d.via">{{ d.via }} · </template>{{ d.external_id }}<template v-if="d.imported"> · นำเข้าแล้ว</template><template v-else-if="!d.online"> · ออฟไลน์</template></div>
               </div>
               <template v-if="!d.imported">
                 <select v-model="d.kind" class="sel" :aria-label="`ชนิดของ ${d.name}`"><option v-for="t in typeItems" :key="t.value" :value="t.value">{{ t.title }}</option></select>
@@ -338,5 +426,18 @@ async function copy(t: string) { try { await navigator.clipboard.writeText(t); t
 .inp:focus { outline: none; border-bottom-color: rgba(var(--brand-rgb), 0.6); }
 .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sel { background: rgba(var(--panel-rgb), 0.6); color: var(--text); border: 1px solid var(--glass-border); border-radius: 10px; padding: 6px 8px; font: inherit; font-size: 13px; max-width: 170px; }
+.apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.app { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; border-radius: 20px; border: 1px solid var(--glass-border); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: transform 0.15s, border-color 0.15s; }
+.app:hover { transform: translateY(-2px); border-color: rgba(var(--brand-rgb), 0.5); }
+.app-ic { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; flex: none; }
+.app-t { font-weight: 700; margin-top: 4px; }
+.app-s { font-size: 13px; line-height: 1.4; }
+.adv :deep(.v-expansion-panel) { background: var(--glass) !important; color: var(--text); border-radius: 20px !important; }
+.steps { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.steps li { display: flex; gap: 12px; align-items: flex-start; line-height: 1.5; }
+.num { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: rgba(var(--brand-rgb), 0.18); color: var(--brand); }
+.code-in { width: 100%; text-align: center; font-size: 36px; font-weight: 800; letter-spacing: 6px; padding: 12px; border-radius: 16px; border: 1px solid var(--glass-border); background: rgba(var(--text-rgb), 0.05); color: var(--text); font-family: ui-monospace, monospace; }
+.code-in:focus { outline: 2px solid rgba(var(--brand-rgb), 0.6); }
+@media (max-width: 600px) { .apps { grid-template-columns: 1fr 1fr; } .app { padding: 12px; } }
 @media (max-width: 600px) { .kv { grid-template-columns: 1fr auto; } .kv span { grid-column: 1 / -1; } .drow .sel { flex: 1; max-width: none; } }
 </style>

@@ -48,6 +48,7 @@ const routes = [
   { path: '/admin/notifications', component: () => import('./pages/admin/Notifications.vue'), meta: { admin: true } },
   { path: '/admin/settings', component: () => import('./pages/admin/Settings.vue'), meta: { admin: true } },
   { path: '/admin/privacy', component: () => import('./pages/admin/PrivacyRequests.vue'), meta: { admin: true } },
+  { path: '/admin/tuya', component: () => import('./pages/admin/TuyaAccounts.vue'), meta: { admin: true } },
   { path: '/admin/audit', component: () => import('./pages/admin/Audit.vue'), meta: { admin: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ];

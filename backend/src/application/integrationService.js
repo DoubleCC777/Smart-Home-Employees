@@ -3,6 +3,7 @@ import { forbidden, invalid, notFound, unauthorized } from '../domain/errors.js'
 import { DEVICE_TYPES, isDeviceKind, patchSatisfied } from '../domain/deviceControl.js';
 import { CONNECTORS, connectorCatalog, connectorOf } from './connectors/index.js';
 import { sign } from './connectors/webhook.js';
+import { listTuyaDevices } from './connectors/tuya.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HEIGHT = { light: 2.6, ac: 2.3, curtain: 1.6, camera: 2.7, siren: 2.4, smoke: 2.7 };
@@ -17,7 +18,15 @@ const eqSecret = (a, b) => {
  * - ค่าลับ (โทเคน รหัสผ่าน) เข้ารหัสไว้ ไม่ส่งกลับหน้าเว็บ · ที่อยู่ปลายทางต้องเป็นเครื่องบนอินเทอร์เน็ต (กัน SSRF)
  * - คำสั่งไปอุปกรณ์จริง: ส่งผ่านตัวเชื่อม → รอสถานะจริงกลับมาตรงกับที่สั่ง จึงยืนยัน (ไม่เดาว่าสำเร็จ)
  */
-export function createIntegrationService({ integrations, smartDevices, smartCommands, rooms, access, audit, secretBox, net, control }) {
+export function createIntegrationService({ integrations, smartDevices, smartCommands, rooms, access, audit, secretBox, net, control, config = {}, houses = null }) {
+  const platform = { tuya: config.tuyaAccessId ? { accessId: config.tuyaAccessId, accessSecret: config.tuyaAccessSecret, region: config.tuyaRegion || 'us' } : null, tuyaBase: config.tuyaBaseOverride || '' };
+  const lastPoll = new Map();
+  const hubFound = new Map(); // integration id → อุปกรณ์ที่ฮับค้นเจอล่าสุด
+  const pairs = new Map();    // hub_id → { code, secretHash, exp, claimed? } (รอเจ้าของบ้านกรอกรหัสจับคู่)
+  const CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
+  const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const sha = (x) => crypto.createHash('sha256').update(String(x)).digest('hex');
+  const prunePairs = () => { const now = Date.now(); for (const [k, v] of pairs) if (v.exp < now) pairs.delete(k); };
   const live = new Map(); // integration id → { handle, promise } (การเชื่อมต่อค้างไว้ เช่น MQTT)
 
   const houseOf = (q) => {
@@ -31,6 +40,7 @@ export function createIntegrationService({ integrations, smartDevices, smartComm
       id: row.id, kind: row.kind, name: row.name, label: c?.label || row.kind, icon: c?.icon || 'mdi-connection',
       status: row.status, last_error: row.last_error, last_sync_at: row.last_sync_at, devices: row.devices ?? undefined,
       config: row.config || {}, has_secret: !!row.secret, discover: !!c?.discover, manual: !!c?.manual,
+      managed: row.config?.managed === '1',
     };
   };
   async function ownRow(user, id) {
@@ -48,6 +58,8 @@ export function createIntegrationService({ integrations, smartDevices, smartComm
       id: row.id,
       config: { ...(row.config || {}), ...secretBox.open(row.secret) },
       net,
+      platform,
+      found: hubFound.get(row.id) || [],
       satisfied: patchSatisfied,
       report: (ext, state, online) => { onReport(row, ext, state, online).catch(() => {}); },
       ok: () => setOk(row),
@@ -96,7 +108,7 @@ export function createIntegrationService({ integrations, smartDevices, smartComm
   }
 
   return {
-    catalog: () => connectorCatalog(),
+    catalog: () => connectorCatalog().map((c) => (c.kind === 'tuya' ? { ...c, managed_available: !!platform.tuya } : c)),
     types: () => Object.entries(DEVICE_TYPES).map(([kind, t]) => ({ kind, label: t.label, sensor: !!t.sensor, controls: t.controls ? Object.keys(t.controls) : [] })),
 
     async list(user, q) {
@@ -132,6 +144,10 @@ export function createIntegrationService({ integrations, smartDevices, smartComm
     async update(user, id, body = {}) {
       const row = await ownRow(user, id);
       const c = connectorOf(row.kind);
+      if (row.config?.managed === '1') { // ตั้งค่าโดยทีมงานโครงการ — เจ้าของบ้านเปลี่ยนได้แค่ชื่อ
+        const next = await integrations.update(row.id, { name: String(body.name || row.name).trim().slice(0, 60) || row.name, config: row.config, secret: row.secret });
+        return present(next);
+      }
       const { config, secret } = readFields(c, body, row.config, secretBox.open(row.secret));
       const name = String(body.name || row.name).trim().slice(0, 60) || row.name;
       const next = await integrations.update(row.id, { name, config, secret: secretBox.seal(secret) });
@@ -236,6 +252,9 @@ export function createIntegrationService({ integrations, smartDevices, smartComm
     /** อ่านสถานะจากระบบที่ดึงได้ (Home Assistant) เป็นรอบ */
     async pollAll() {
       for (const row of await integrations.allOfKinds(Object.values(CONNECTORS).filter((c) => c.poll).map((c) => c.kind))) {
+        const every = connectorOf(row.kind).pollEveryMs || 0;
+        if (every && Date.now() - (lastPoll.get(row.id) || 0) < every - 2000) continue;
+        lastPoll.set(row.id, Date.now());
         const devs = await smartDevices.listByIntegration(row.id);
         if (!devs.length) continue;
         try {
@@ -255,6 +274,91 @@ export function createIntegrationService({ integrations, smartDevices, smartComm
       for (const row of await integrations.allOfKinds(Object.values(CONNECTORS).filter((c) => c.persistent).map((c) => c.kind))) ensureLive(row).catch(() => {});
     },
     async stopAll() { for (const id of [...live.keys()]) await stopLive(id); },
+
+    // ---------- บัญชี Smart Life/Tuya ของโครงการ (แอดมินจับคู่บัญชีแอปกับบ้าน)
+    tuyaStatus(user) { access.requireAdmin(user); return { configured: !!platform.tuya, region: platform.tuya?.region || null }; },
+    async tuyaAccounts(user) {
+      access.requireAdmin(user);
+      if (!platform.tuya) throw invalid('ยังไม่ได้ตั้งค่า TUYA_ACCESS_ID / TUYA_ACCESS_SECRET ของโครงการ');
+      const devs = await listTuyaDevices({ config: { managed: '1' }, platform, net });
+      const assigned = await integrations.managedTuya();
+      const byUid = new Map();
+      for (const d of devs) {
+        const a = byUid.get(d.uid) || { uid: d.uid, devices: 0, online: 0, names: [] };
+        a.devices += 1; if (d.online) a.online += 1; if (a.names.length < 6) a.names.push(d.name);
+        byUid.set(d.uid, a);
+      }
+      for (const x of assigned) if (!byUid.has(x.uid)) byUid.set(x.uid, { uid: x.uid, devices: 0, online: 0, names: [] });
+      return [...byUid.values()].map((a) => ({ ...a, houses: assigned.filter((x) => x.uid === a.uid).map((x) => ({ integration_id: x.id, house_id: x.house_id, unit_no: x.unit_no, project: x.project })) }));
+    },
+    async tuyaAssign(user, body = {}) {
+      access.requireAdmin(user);
+      if (!platform.tuya) throw invalid('ยังไม่ได้ตั้งค่าบัญชี Tuya ของโครงการ');
+      const uid = String(body.uid || '').trim();
+      const houseId = String(body.house_id || '');
+      if (!uid || uid.length > 80) throw invalid('ต้องระบุ UID ของบัญชีแอป');
+      if (!UUID_RE.test(houseId) || (houses && !(await houses.houseExists(houseId)))) throw invalid('ไม่พบบ้านนี้');
+      if ((await integrations.managedTuya()).some((x) => x.uid === uid && x.house_id === houseId)) throw invalid('บัญชีนี้ผูกกับบ้านนี้อยู่แล้ว');
+      const row = await integrations.create({ houseId, kind: 'tuya', name: String(body.name || 'Smart Life').slice(0, 60), config: { managed: '1', uid }, secret: secretBox.seal({}), userId: user.id });
+      await integrations.setStatus(row.id, 'ok', null);
+      await audit.log(user.id, 'integration.tuya.assign', row.id).catch(() => {});
+      return { ok: true, integration_id: row.id };
+    },
+    async tuyaUnassign(user, integrationId) {
+      access.requireAdmin(user);
+      const row = UUID_RE.test(String(integrationId)) ? await integrations.get(integrationId) : null;
+      if (!row || row.kind !== 'tuya' || row.config?.managed !== '1') throw notFound('ไม่พบการผูกบัญชีนี้');
+      await integrations.remove(row.id);
+      await audit.log(user.id, 'integration.tuya.unassign', row.id).catch(() => {});
+      return { ok: true };
+    },
+
+    // ---------- จับคู่กล่องฮับด้วยรหัส 6 ตัว (กล่องแสดงรหัส → เจ้าของบ้านกรอกในเว็บ → กล่องได้โทเคนอัตโนมัติ)
+    hubAnnounce(body = {}) {
+      prunePairs();
+      const hubId = String(body.hub_id || ''); const secret = String(body.secret || ''); const code = normCode(body.code);
+      if (!/^[A-Za-z0-9_-]{16,64}$/.test(hubId) || secret.length < 32 || secret.length > 128 || !CODE_RE.test(code)) throw invalid('ข้อมูลจับคู่ไม่ถูกต้อง');
+      const cur = pairs.get(hubId);
+      if (cur && cur.secretHash !== sha(secret)) throw forbidden();
+      for (const [k, v] of pairs) if (k !== hubId && v.code === code) throw Object.assign(new Error('รหัสซ้ำ สุ่มใหม่'), { status: 409 });
+      if (pairs.size > 5000 && !cur) throw Object.assign(new Error('busy'), { status: 503 });
+      pairs.set(hubId, { ...(cur || {}), code, secretHash: sha(secret), exp: Date.now() + 30 * 60_000, model: String(body.model || '').slice(0, 60) });
+      return { ok: true, expires_in: 1800 };
+    },
+    hubPairStatus(q = {}) {
+      const p = pairs.get(String(q.hub_id || ''));
+      if (!p || p.secretHash !== sha(q.secret || '')) throw notFound('not found');
+      if (!p.claimed) return { status: 'waiting' };
+      pairs.delete(String(q.hub_id));
+      return { status: 'claimed', ...p.claimed };
+    },
+    async hubClaim(user, q, body = {}) {
+      const houseId = houseOf(q);
+      if ((await access.requireMember(user, houseId)) !== 'owner') throw forbidden('เฉพาะเจ้าของบ้านจับคู่กล่องฮับได้');
+      prunePairs();
+      const code = normCode(body.code);
+      const entry = [...pairs.entries()].find(([, v]) => v.code === code && !v.claimed);
+      if (!CODE_RE.test(code) || !entry) throw invalid('ไม่พบรหัสนี้ — ตรวจว่ากล่องฮับเปิดอยู่และต่ออินเทอร์เน็ตแล้ว แล้วกรอกรหัสบนหน้าจอกล่องอีกครั้ง');
+      const tokenValue = crypto.randomBytes(24).toString('base64url');
+      const row = await integrations.create({ houseId, kind: 'hub', name: String(body.name || 'กล่องฮับในบ้าน').trim().slice(0, 60) || 'กล่องฮับในบ้าน', config: { paired: '1', model: entry[1].model || '' }, secret: secretBox.seal({ hub_token: tokenValue }), userId: user.id });
+      await integrations.setStatus(row.id, 'new', null);
+      entry[1].claimed = { integration_id: row.id, token: tokenValue };
+      entry[1].exp = Date.now() + 10 * 60_000;
+      await audit.log(user.id, 'integration.hub.pair', row.id).catch(() => {});
+      return present(row);
+    },
+    async hubDiscovered(id, headers, body = {}) {
+      const row = UUID_RE.test(String(id)) ? await integrations.get(id) : null;
+      if (!row || row.kind !== 'hub' || !eqSecret(String(headers.authorization || '').replace(/^Bearer\s+/i, ''), secretBox.open(row.secret).hub_token)) throw unauthorized();
+      const list = (Array.isArray(body.devices) ? body.devices : []).slice(0, 300).flatMap((d) => {
+        const ext = String(d?.external_id || '').slice(0, 200);
+        if (!ext) return [];
+        return [{ external_id: ext, name: String(d.name || ext).slice(0, 60), kind: isDeviceKind(d.kind) ? d.kind : 'other', state: d.state && typeof d.state === 'object' ? d.state : {}, online: d.online !== false, via: String(d.via || '').slice(0, 30) }];
+      });
+      hubFound.set(row.id, list);
+      await setOk(row);
+      return { ok: true, count: list.length };
+    },
 
     // ---------- ปลายทางที่ระบบในบ้านเรียกเข้ามา (ไม่ใช้บัญชีผู้ใช้ — ใช้รหัสลับ/โทเคนของตัวเชื่อม)
     async inboundReport(id, headers, rawBody, body) {
