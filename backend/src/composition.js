@@ -39,6 +39,9 @@ import { createConsentService } from './application/consentService.js';
 import { createResidentControlService } from './application/residentControlService.js';
 import { createResidentHouseholdService } from './application/residentHouseholdService.js';
 import { createResidentLayoutService } from './application/residentLayoutService.js';
+import { createIntegrationService } from './application/integrationService.js';
+import { createSecretBox } from './infrastructure/security/secretBox.js';
+import { createSafeNet } from './infrastructure/net/safeNet.js';
 import { createRealtimeBus } from './interfaces/realtime/bus.js';
 import { seedInitialData } from './application/seed.js';
 
@@ -91,6 +94,9 @@ export async function compose(config) {
   services.access = access;
   services.layout = createResidentLayoutService({ ...residentRepos, access, audit, bus: realtime, ensureHouse: services.resident.ensureHouse });
   services.resident.attachLayout(services.layout);
+  // ตัวเชื่อมอุปกรณ์สมาร์ทโฮมทุกชนิด (Home Assistant · MQTT/Zigbee2MQTT · Webhook · ฮับในบ้าน)
+  services.integrations = createIntegrationService({ ...residentRepos, access, audit, secretBox: createSecretBox(config), net: createSafeNet({ allowPrivate: config.integrationsAllowPrivate }), control: services.residentControl });
+  services.residentControl.setDispatcher((d, patch, id) => services.integrations.dispatch(d, patch, id));
   // ทุกเหตุการณ์ที่บันทึก (กล้อง geofence ระบบ) ส่งต่อให้เว็บลูกบ้านที่เปิดอยู่ทันที
   const dispatch = notifications.dispatch.bind(notifications);
   notifications.dispatch = async (ev, opts) => {
@@ -105,6 +111,6 @@ export async function compose(config) {
   return {
     services, tokens, jobs, ops, realtime, access,
     meta: { postgres: pg.kind, events: docs.kind, media: docs.kind === 'mongodb' ? 'mongodb-gridfs' : 'local-files' },
-    shutdown: async () => { jobs.stop(); await docs.close?.(); await pg.end(); },
+    shutdown: async () => { jobs.stop(); await services.integrations?.stopAll().catch(() => {}); await docs.close?.(); await pg.end(); },
   };
 }

@@ -91,20 +91,30 @@ export interface Room {
   lights_on: number;
 }
 
-export type DeviceKind = 'light' | 'ac' | 'plug' | 'curtain' | 'camera' | 'motion' | 'temperature';
+export type { DeviceKindName as DeviceKind } from '@/utils/deviceTypes';
+import type { DeviceKindName as DeviceKind } from '@/utils/deviceTypes';
 
 export interface DeviceState {
   on?: boolean;
   brightness?: number;
   color?: string;
   temp?: number;
-  mode?: 'cool' | 'dry' | 'fan' | 'auto';
+  mode?: 'cool' | 'dry' | 'fan' | 'auto' | 'heat';
   fan?: 'auto' | 'low' | 'mid' | 'high';
   position?: number;
   power_w?: number;
   celsius?: number;
   humidity?: number;
   detected?: boolean;
+  locked?: boolean;
+  volume?: number;
+  speed?: number;
+  status?: string;
+  open?: boolean;
+  alarm?: boolean;
+  leak?: boolean;
+  value?: string | number;
+  unit?: string;
   [key: string]: unknown;
 }
 
@@ -118,6 +128,7 @@ export interface Device {
   online: boolean;
   reported_at: string;
   integration: string;
+  integration_id?: string | null;
   simulated: boolean;
   camera_id: string | null;
   watts: number;
@@ -228,7 +239,7 @@ export interface Legal {
 }
 
 // ---- ส่วนที่ 2: สั่งงานอุปกรณ์
-export type DevicePatch = Partial<{ on: boolean; brightness: number; color: string; temp: number; mode: string; fan: string; position: number }>;
+export type DevicePatch = Partial<{ on: boolean; brightness: number; color: string; temp: number; mode: string; fan: string; position: number; locked: boolean; volume: number; speed: number; action: 'start' | 'stop' | 'dock' }>;
 export type CommandStatus = 'pending' | 'confirmed' | 'failed' | 'unconfirmed';
 export interface DeviceCommand {
   id: string;

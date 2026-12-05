@@ -14,7 +14,7 @@ const loading = ref(false);
 const error = ref('');
 const running = ref('');
 const canUse = computed(() => house.current?.role !== 'guest');
-const ctlDevices = computed(() => house.devices.filter((d) => ['light', 'ac', 'curtain', 'plug'].includes(d.kind)));
+const ctlDevices = computed(() => house.devices.filter((d) => !!OPTS[d.kind]));
 const roomName = (id: string | null) => house.rooms.find((r) => r.id === id)?.name || 'รอบบ้าน';
 const MODE_TXT: Record<string, string> = { home: 'โหมดอยู่บ้าน', away: 'โหมดไม่อยู่บ้าน', off: 'ปิดแจ้งเตือน' };
 const DAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
@@ -38,7 +38,7 @@ watch(() => house.currentId, load);
 onMounted(load);
 
 // ---------- แก้ไขฉาก
-type Choice = 'skip' | 'on' | 'off' | 'dim' | 'open' | 'close' | 'cool';
+type Choice = 'skip' | 'on' | 'off' | 'dim' | 'open' | 'close' | 'cool' | 'lock' | 'unlock' | 'start' | 'dock';
 const editing = ref<Scene | null>(null);
 const choices = ref<Record<string, Choice>>({});
 const mode = ref<string>('');
@@ -51,11 +51,17 @@ const OPTS: Record<string, [Choice, string][]> = {
   plug: [['skip', 'ไม่เปลี่ยน'], ['on', 'เปิด'], ['off', 'ปิด']],
   ac: [['skip', 'ไม่เปลี่ยน'], ['cool', 'เปิด 25°C'], ['on', 'เปิด 26°C'], ['off', 'ปิด']],
   curtain: [['skip', 'ไม่เปลี่ยน'], ['open', 'เปิด'], ['close', 'ปิด']],
+  garage_door: [['skip', 'ไม่เปลี่ยน'], ['open', 'เปิด'], ['close', 'ปิด']],
+  lock: [['skip', 'ไม่เปลี่ยน'], ['lock', 'ล็อก'], ['unlock', 'ปลดล็อก']],
+  vacuum: [['skip', 'ไม่เปลี่ยน'], ['start', 'เริ่มดูดฝุ่น'], ['dock', 'กลับแท่น']],
 };
+for (const k of ['switch', 'fan', 'tv', 'speaker', 'heater', 'humidifier', 'air_purifier', 'valve', 'siren', 'other']) OPTS[k] = OPTS.plug;
 function toChoice(d: Device, a?: SceneAction): Choice {
   if (!a) return 'skip';
   const p = a.patch;
-  if (d.kind === 'curtain') return Number(p.position) > 0 ? 'open' : 'close';
+  if (d.kind === 'curtain' || d.kind === 'garage_door') return Number(p.position) > 0 ? 'open' : 'close';
+  if (d.kind === 'lock') return p.locked === false ? 'unlock' : 'lock';
+  if (d.kind === 'vacuum') return p.action === 'dock' ? 'dock' : 'start';
   if (p.on === false) return 'off';
   if (d.kind === 'light' && Number(p.brightness) <= 30) return 'dim';
   if (d.kind === 'ac') return Number(p.temp) === 25 ? 'cool' : 'on';
@@ -69,6 +75,10 @@ function toPatch(d: Device, c: Choice): DevicePatch | null {
     case 'off': return { on: false };
     case 'open': return { position: 100 };
     case 'close': return { position: 0 };
+    case 'lock': return { locked: true };
+    case 'unlock': return { locked: false };
+    case 'start': return { action: 'start' };
+    case 'dock': return { action: 'dock' };
     default: return null;
   }
 }
@@ -142,7 +152,7 @@ const schText = (s: Scene) => (s.schedule.on && s.schedule.time
           </div>
           <div class="lbl mt-3">ตั้งเวลา</div>
           <div class="d-flex align-center ga-3 flex-wrap">
-            <v-switch v-model="schOn" color="accent" inset hide-details label="ทำงานอัตโนมัติ" />
+            <v-switch v-model="schOn" color="primary" inset hide-details label="ทำงานอัตโนมัติ" />
             <input v-model="schTime" type="time" class="time" :disabled="!schOn" aria-label="เวลา" />
           </div>
           <div class="days">
@@ -166,9 +176,9 @@ const schText = (s: Scene) => (s.schedule.on && s.schedule.time
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
 .scene { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .top { display: flex; gap: 12px; align-items: flex-start; }
-.ic { width: 52px; height: 52px; flex: none; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #17152e; }
+.ic { width: 52px; height: 52px; flex: none; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; }
 .away .ic, .vacation .ic { background: linear-gradient(135deg, #ffd2a6, #ffb36b); }
-.good_night .ic { background: linear-gradient(135deg, #8b80c9, #4b4185); color: var(--text); }
+.good_night .ic { background: linear-gradient(135deg, #c9b6a6, #4b4185); color: var(--text); }
 .morning .ic { background: linear-gradient(135deg, #bdf0f8, #8dd8e8); }
 .grow { flex: 1; min-width: 0; }
 .name { font-size: 18px; font-weight: 700; }
@@ -187,6 +197,6 @@ const schText = (s: Scene) => (s.schedule.on && s.schedule.time
 .time { color-scheme: dark; }
 .days { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
 .day { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(var(--brand2-rgb), 0.35); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
-.day.on { background: #8dd8e8; color: #17152e; border-color: transparent; font-weight: 700; }
+.day.on { background: #8dd8e8; color: #141416; border-color: transparent; font-weight: 700; }
 .day:disabled { opacity: 0.4; }
 </style>

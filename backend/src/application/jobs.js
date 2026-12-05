@@ -42,6 +42,9 @@ export function createJobs({ services, repos, docs, settings, config }) {
       // เว็บลูกบ้าน: คำสั่งที่อุปกรณ์ไม่ตอบ → "ไม่ได้รับการยืนยัน" · ฉากที่ตั้งเวลาไว้ (ตรวจทุก 20 วิ ให้ตรงนาที)
       every(5e3, 'resident-commands', async () => { await services.residentControl?.expireCommands(); }, 5_000);
       every(20e3, 'resident-scenes', async () => { await services.residentControl?.runScheduled(); }, 10_000);
+      // ตัวเชื่อมอุปกรณ์: เปิดการเชื่อมต่อค้าง (MQTT) และอ่านสถานะ Home Assistant ทุก 30 วิ
+      setTimeout(() => { services.integrations?.startAll().catch((e) => console.warn('[integrations]', e.message)); }, 3_000).unref?.();
+      every(30e3, 'integrations-poll', async () => { await services.integrations?.pollAll(); }, 20_000);
       every(24 * 3600e3, 'resident-commands-purge', async () => { await services.residentControl?.purge(); }, 120_000);
       every(6 * 3600e3, 'media-purge', async () => { const n = await services.media.purgeExpired(); if (n) console.log(`[media] ลบไฟล์หมดอายุ ${n} ไฟล์`); }, 30_000);
       every(3600e3, 'invoice-overdue', async () => { const r = await services.billing.markOverdue(); if (r.length) console.log(`[billing] ค้างชำระ ${r.length} ใบ`); });

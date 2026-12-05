@@ -53,7 +53,7 @@ function read(k: 'terms' | 'privacy') { readingDoc.value = props.legal.documents
         <div class="rt">{{ legal.purposes[k].title }}</div>
         <div class="muted sd">{{ legal.purposes[k].desc }}</div>
       </div>
-      <v-switch v-model="choice[k]" color="accent" hide-details inset density="compact" :aria-label="legal.purposes[k].title" />
+      <v-switch v-model="choice[k]" color="primary" hide-details inset density="compact" :aria-label="legal.purposes[k].title" />
     </label>
 
     <div class="err">{{ error }}</div>

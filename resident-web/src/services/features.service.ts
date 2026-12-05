@@ -107,3 +107,29 @@ export const layoutApi = {
   save: async (houseId: string, body: { footprint: { w: number; d: number }; floors: number; rooms: LayoutRoom[]; furniture: FurnitureItem[]; devices: { id: string; x: number; z: number; room_id: string | null }[] }) =>
     (await http.put<{ ok: boolean; layout: HouseLayout }>('/resident/layout', body, { params: { house_id: houseId } })).data,
 };
+
+// ---------------- ตัวเชื่อมอุปกรณ์สมาร์ทโฮม (Home Assistant · MQTT · Webhook · ฮับ) ----------------
+export interface ConnectorField { key: string; label: string; type: 'url' | 'text' | 'password' | 'select'; required?: boolean; secret?: boolean; placeholder?: string; options?: [string, string][]; default?: string }
+export interface ConnectorKind { kind: string; label: string; icon: string; desc: string; help: string; fields: ConnectorField[]; discover: boolean; manual: boolean; generated: boolean }
+export interface DeviceTypeInfo { kind: string; label: string; sensor: boolean; controls: string[] }
+export interface Integration {
+  id: string; kind: string; name: string; label: string; icon: string; status: 'new' | 'ok' | 'error' | 'disabled';
+  last_error: string | null; last_sync_at: string | null; devices?: number; config: Record<string, string>; has_secret: boolean; discover: boolean; manual: boolean;
+}
+export interface IntegrationOnce { secret: string; report_path: string; pending_path?: string; ack_path?: string }
+export interface Discovered { external_id: string; name: string; kind: string; state: Record<string, unknown>; online: boolean; imported: boolean; label: string }
+export interface ImportItem { external_id: string; name: string; kind: string; room_id?: string | null; state?: Record<string, unknown> }
+const P = (houseId: string) => ({ params: { house_id: houseId } });
+export const integrationsApi = {
+  kinds: async () => (await http.get<{ connectors: ConnectorKind[]; device_types: DeviceTypeInfo[] }>('/resident/integrations/kinds')).data,
+  list: async (houseId: string) => (await http.get<Integration[]>('/resident/integrations', P(houseId))).data,
+  create: async (houseId: string, body: { kind: string; name: string; config: Record<string, string> }) =>
+    (await http.post<Integration & { once: IntegrationOnce | null }>('/resident/integrations', body, P(houseId))).data,
+  update: async (id: string, body: { name?: string; config: Record<string, string> }) => (await http.put<Integration>(`/resident/integrations/${id}`, body)).data,
+  remove: async (id: string) => (await http.delete(`/resident/integrations/${id}`)).data,
+  test: async (id: string) => (await http.post<{ ok: boolean; message: string }>(`/resident/integrations/${id}/test`, {})).data,
+  discover: async (id: string) => (await http.get<Discovered[]>(`/resident/integrations/${id}/discover`)).data,
+  import: async (id: string, items: ImportItem[]) => (await http.post<{ imported: number }>(`/resident/integrations/${id}/import`, { items })).data,
+  updateDevice: async (id: string, body: { name?: string; room_id?: string | null }) => (await http.put(`/resident/devices/${id}`, body)).data,
+  removeDevice: async (id: string) => (await http.delete(`/resident/devices/${id}`)).data,
+};

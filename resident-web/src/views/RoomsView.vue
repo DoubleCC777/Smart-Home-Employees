@@ -36,7 +36,7 @@ function open(id: string) { house.selectRoom(id); router.push('/'); }
 .card { text-align: left; padding: 16px; color: var(--text); font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: transform 0.2s; }
 .card:hover { transform: translateY(-3px); }
 .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.ic { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #17152e; }
+.ic { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; }
 .floor { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: rgba(var(--brand-rgb), 0.3); }
 .name { font-size: 18px; font-weight: 700; }
 .meta { font-size: 13px; }

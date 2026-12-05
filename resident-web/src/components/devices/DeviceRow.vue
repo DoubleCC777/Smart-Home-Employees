@@ -4,12 +4,13 @@ import type { Device } from '@/types';
 import { deviceIcon, deviceStateText } from '@/utils/format';
 import { useDevicesStore } from '@/stores/devices';
 import { useHouseStore } from '@/stores/house';
+import { ON_OFF_KINDS } from '@/utils/deviceTypes';
 
 const props = defineProps<{ device: Device }>();
 const store = useDevicesStore();
 const house = useHouseStore();
-// สวิตช์ลัด เปิด/ปิด (ไฟ ปลั๊ก แอร์) — ม่านใช้ เปิด/ปิดสุด
-const quick = computed(() => ['light', 'plug', 'ac'].includes(props.device.kind));
+// สวิตช์ลัด เปิด/ปิด (อุปกรณ์ที่มีสถานะเปิด/ปิด) — ม่าน กลอน ดูดฝุ่น เปิดหน้ารายละเอียด
+const quick = computed(() => ON_OFF_KINDS.includes(props.device.kind));
 const canControl = computed(() => house.current?.role !== 'guest' && props.device.online);
 const pending = computed(() => !!store.pendingOf(props.device.id));
 function toggle(v: boolean | null) { store.control(props.device, { on: !!v }).catch(() => {}); }
@@ -28,7 +29,7 @@ defineEmits<{ click: [] }>();
     </span>
     <v-progress-circular v-if="pending" indeterminate size="18" width="2" color="accent" aria-label="กำลังสั่ง" />
     <span v-if="quick && canControl" class="qs" @click.stop>
-      <v-switch :model-value="!!device.state.on" :disabled="pending" color="accent" inset hide-details density="compact" :aria-label="`เปิดปิด ${device.name}`" @update:model-value="toggle" />
+      <v-switch :model-value="!!device.state.on" :disabled="pending" color="primary" inset hide-details density="compact" :aria-label="`เปิดปิด ${device.name}`" @update:model-value="toggle" />
     </span>
     <span v-else class="dot" :class="{ off: !device.online }" :title="device.online ? 'ออนไลน์' : 'ออฟไลน์'" />
     <v-icon class="muted">mdi-chevron-right</v-icon>
@@ -39,7 +40,7 @@ defineEmits<{ click: [] }>();
 .row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; min-height: 62px; border-radius: 16px; background: transparent; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background 0.2s; }
 .row:hover { background: rgba(var(--brand-rgb), 0.18); }
 .ic { width: 42px; height: 42px; flex: none; border-radius: 13px; display: grid; place-items: center; background: rgba(var(--brand-rgb), 0.2); }
-.ic.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #17152e; box-shadow: 0 0 16px rgba(var(--brand2-rgb), 0.5); }
+.ic.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; box-shadow: 0 0 16px rgba(var(--brand2-rgb), 0.5); }
 .ic.off { opacity: 0.5; }
 .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

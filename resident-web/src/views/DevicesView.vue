@@ -22,7 +22,10 @@ const selected = computed(() => house.devices.find((d) => d.id === open.value));
 
 <template>
   <div class="wrap">
-    <h1 class="h">อุปกรณ์ทั้งหมด</h1>
+    <div class="d-flex align-center justify-space-between ga-2 mb-1">
+      <h1 class="h">อุปกรณ์ทั้งหมด</h1>
+      <v-btn v-if="house.current?.role === 'owner'" color="primary" prepend-icon="mdi-connection" to="/connect">เชื่อมอุปกรณ์</v-btn>
+    </div>
     <v-chip-group v-model="kind" mandatory selected-class="chip-on" class="mb-2">
       <v-chip value="all" variant="tonal">ทั้งหมด {{ house.devices.length }}</v-chip>
       <v-chip v-for="k in kinds" :key="k" :value="k" variant="tonal">{{ deviceKindLabel[k] }}</v-chip>
@@ -42,5 +45,5 @@ const selected = computed(() => house.devices.find((d) => d.id === open.value));
 .h { font-size: 24px; margin: 0 0 8px; }
 .group { padding: 10px; margin-bottom: 12px; }
 .gtitle { padding: 6px 10px; font-weight: 700; color: var(--secondary); }
-:deep(.chip-on) { background: linear-gradient(135deg, var(--brand-2), var(--brand)) !important; color: #17152e !important; }
+:deep(.chip-on) { background: linear-gradient(135deg, var(--brand-2), var(--brand)) !important; color: #141416 !important; }
 </style>

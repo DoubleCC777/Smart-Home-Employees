@@ -43,7 +43,7 @@ const moreActive = computed(() => rest.value.some((n) => n.name === route.name))
   display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px; border-radius: 24px;
 }
 .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: rgba(var(--text-rgb), 0.65); text-decoration: none; border-radius: 18px; background: transparent; border: 0; font-family: inherit; cursor: pointer; }
-.tab.active { color: #17152e; background: linear-gradient(135deg, var(--brand-2), var(--brand)); font-weight: 700; }
+.tab.active { color: #141416; background: linear-gradient(135deg, var(--brand-2), var(--brand)); font-weight: 700; }
 .ic { position: relative; }
 .badge { position: absolute; top: -2px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: #ff7a8a; }
 .sheet { padding: 10px 16px calc(24px + var(--safe-bottom)); border-radius: 26px 26px 0 0; }

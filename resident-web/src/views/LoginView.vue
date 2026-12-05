@@ -317,7 +317,7 @@ onBeforeUnmount(() => { window.clearInterval(timer); stopPolling(); document.rem
               <svg viewBox="0 0 120 90" class="house-art" aria-hidden="true">
                 <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#ffa45c" /><stop offset="1" stop-color="#ff6b35" /></linearGradient></defs>
                 <path d="M20 46 60 18l40 28v34a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4Z" fill="url(#g1)" opacity=".9" />
-                <rect x="50" y="56" width="20" height="28" rx="3" fill="#17152e" />
+                <rect x="50" y="56" width="20" height="28" rx="3" fill="#141416" />
                 <rect x="30" y="52" width="13" height="12" rx="2" fill="#ffb36b" />
                 <rect x="77" y="52" width="13" height="12" rx="2" fill="#8dd8e8" />
                 <circle cx="66" cy="70" r="1.6" fill="#ffb36b" />
@@ -464,7 +464,7 @@ onBeforeUnmount(() => { window.clearInterval(timer); stopPolling(); document.rem
 .reg { text-align: left; }
 .rel { display: flex; gap: 8px; margin: 2px 0 6px; }
 .relb { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid rgba(var(--brand2-rgb), 0.35); background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
-.relb.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #17152e; font-weight: 600; border-color: transparent; }
+.relb.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; font-weight: 600; border-color: transparent; }
 .pulse { animation: pulse 2.2s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--brand2-rgb), 0.55); } 50% { box-shadow: 0 0 0 14px rgba(var(--brand2-rgb), 0); } }
 .code-box { margin: 14px 0 6px; padding: 14px; border-radius: 18px; background: rgba(var(--panel-rgb), 0.5); border: 1px solid rgba(141, 216, 232, 0.35); display: flex; flex-direction: column; gap: 8px; }

@@ -139,7 +139,7 @@ function onSelectRoom(id: string | null) {
 .top-right { position: absolute; right: 14px; top: 14px; display: flex; gap: 8px; align-items: center; }
 .seg { display: flex; padding: 4px; border-radius: 999px !important; }
 .seg button { padding: 0 14px; height: 38px; border-radius: 999px; border: 0; background: transparent; color: var(--text); font: inherit; cursor: pointer; font-size: 14px; }
-.seg button.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #17152e; font-weight: 700; }
+.seg button.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; font-weight: 700; }
 .ctl { width: 46px; height: 46px; border-radius: 50% !important; display: grid; place-items: center; color: var(--text); cursor: pointer; }
 .ctl.on { background: rgba(141, 216, 232, 0.35); }
 .zoom { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; padding: 4px; border-radius: 18px !important; }

@@ -113,7 +113,7 @@ const fmtDate = (s: string | null) => (s ? new Date(s).toLocaleDateString('th-TH
           :model-value="auth.consent.purposes[k].granted"
           :loading="pdpaBusy === k"
           :disabled="!!pdpaBusy"
-          color="accent" hide-details inset density="compact"
+          color="primary" hide-details inset density="compact"
           :aria-label="auth.consent.purposes[k].title"
           @update:model-value="toggle(k, $event)"
         />

@@ -121,8 +121,8 @@ defineExpose({
 .marker.active { background: rgba(var(--brand-rgb), 0.92); border-color: var(--brand-2); box-shadow: 0 0 14px rgba(var(--brand2-rgb), 0.8); }
 .marker.cam { border-color: rgba(141, 216, 232, 0.7); }
 .marker.offline { background: rgba(60, 40, 60, 0.9); color: rgba(var(--text-rgb), 0.6); }
-.marker.selected { width: 42px; height: 42px; background: #8dd8e8; color: #17152e; animation: pulse-glow 1.6s infinite; }
+.marker.selected { width: 42px; height: 42px; background: #8dd8e8; color: #141416; animation: pulse-glow 1.6s infinite; }
 .marker:hover { box-shadow: 0 0 0 3px rgba(141, 216, 232, 0.45); }
-.dot { position: absolute; right: -1px; top: -1px; width: 10px; height: 10px; border-radius: 50%; background: #ff7a8a; border: 2px solid #17152e; }
+.dot { position: absolute; right: -1px; top: -1px; width: 10px; height: 10px; border-radius: 50%; background: #ff7a8a; border: 2px solid #141416; }
 @media (max-width: 599px) { .marker { width: 30px; height: 30px; } .marker :deep(.v-icon) { font-size: 14px !important; } .marker.selected { width: 40px; height: 40px; } }
 </style>

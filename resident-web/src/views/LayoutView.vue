@@ -8,6 +8,7 @@ import { layoutApi, type HouseLayout, type LayoutDevice, type LayoutRoom } from 
 import DollhouseScene from '@/components/dollhouse/DollhouseScene.vue';
 import { FURNITURE, FURNITURE_KINDS, furnishRoom, sizeOf, type FurnitureItem, type FurnitureKind } from '@/components/dollhouse/furniture';
 import { deviceIcon, roomIcon } from '@/utils/format';
+import { kindInfo } from '@/utils/deviceTypes';
 import type { Device, Room, RoomKind } from '@/types';
 
 /**
@@ -30,8 +31,8 @@ const editable = computed(() => !!info.value?.editable);
 
 const ROOM_KINDS: [RoomKind, string][] = [['living', 'ห้องนั่งเล่น'], ['dining', 'ห้องรับประทานอาหาร'], ['kitchen', 'ห้องครัว'], ['bedroom', 'ห้องนอน'],
   ['bathroom', 'ห้องน้ำ'], ['hall', 'โถง/บันได'], ['work', 'ห้องทำงาน'], ['garage', 'ที่จอดรถ'], ['other', 'อื่นๆ']];
-const KIND_FILL: Record<string, string> = { living: '#ffa45c', dining: '#ffd2a6', kitchen: '#ffb36b', bedroom: '#8b80c9', bathroom: '#8dd8e8', hall: '#c9c3e6', work: '#9be8b0', garage: '#9aa0b8', other: '#d8d1f7' };
-const COLORS = ['#ffa45c', '#ff6b35', '#8dd8e8', '#ffb36b', '#ff8fa3', '#9be8b0', '#eceaf5', '#8b6a52', '#2a2745'];
+const KIND_FILL: Record<string, string> = { living: '#ffa45c', dining: '#ffd2a6', kitchen: '#ffb36b', bedroom: '#c9b6a6', bathroom: '#8dd8e8', hall: '#d6d0ca', work: '#9be8b0', garage: '#9aa0b8', other: '#e4ded8' };
+const COLORS = ['#ffa45c', '#ff6b35', '#8dd8e8', '#ffb36b', '#ff8fa3', '#9be8b0', '#eceaf5', '#8b6a52', '#2a2a2e'];
 
 // ---------- ย้อนกลับ / ทำซ้ำ
 const past: string[] = [];
@@ -322,7 +323,8 @@ const preDevices = computed<Device[]>(() => preview.value.devices.map((d) => {
   return { ...(real || { state: {}, online: true, active: false, simulated: true, watts: 0, integration: 'simulated', camera_id: null, reported_at: '' }), id: d.id, kind: d.kind, name: d.name, room_id: d.room_id, position: { x: d.x, y: d.y, z: d.z } } as Device;
 }));
 const preFootprint = computed(() => ({ ...preview.value.footprint, floors: preview.value.floors }));
-const devColor: Record<string, string> = { light: '#ffd66b', ac: '#8dd8e8', curtain: '#a99be8', plug: '#9be8b0', camera: '#ff8fa3', motion: '#ffb36b', temperature: '#ffffff' };
+const devColor = new Proxy({} as Record<string, string>, { get: (_t, k: string) => kindInfo(k).color });
+const legendKinds = computed(() => [...new Set(draft.devices.map((d) => d.kind))]);
 </script>
 
 <template>
@@ -402,7 +404,7 @@ const devColor: Record<string, string> = { light: '#ffd66b', ac: '#8dd8e8', curt
           </template>
         </svg>
         <div class="legend muted">
-          <span v-for="(c, k) in devColor" :key="k"><i :style="{ background: c }" /><v-icon size="14">{{ deviceIcon[k as keyof typeof deviceIcon] }}</v-icon></span>
+          <span v-for="k in legendKinds" :key="k" :title="kindInfo(k).label"><i :style="{ background: devColor[k] }" /><v-icon size="14">{{ deviceIcon[k as keyof typeof deviceIcon] }}</v-icon></span>
           <span>ตาราง 1 ช่อง = 1 เมตร</span>
         </div>
       </div>
@@ -507,7 +509,7 @@ const devColor: Record<string, string> = { light: '#ffd66b', ac: '#8dd8e8', curt
 .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .floors { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
 .fl { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(var(--brand2-rgb), 0.35); background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.fl.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #17152e; font-weight: 700; border-color: transparent; }
+.fl.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; font-weight: 700; border-color: transparent; }
 .stage { display: grid; gap: 12px; }
 .stage.split { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
 .plan-card { padding: 10px; }
@@ -527,9 +529,9 @@ const devColor: Record<string, string> = { light: '#ffd66b', ac: '#8dd8e8', curt
 .furn rect { stroke: rgba(var(--panel-rgb), 0.7); stroke-width: 0.03; fill-opacity: 0.92; }
 .furn.sel rect { stroke: #8dd8e8; stroke-width: 0.08; }
 .front-line { stroke: rgba(var(--panel-rgb), 0.6); stroke-width: 0.04; pointer-events: none; }
-.dev circle { stroke: #17152e; stroke-width: 0.06; cursor: grab; }
+.dev circle { stroke: #141416; stroke-width: 0.06; cursor: grab; }
 .dev.sel circle { stroke: #fff; stroke-width: 0.09; }
-.handle { fill: #8dd8e8; stroke: #17152e; stroke-width: 0.05; cursor: nwse-resize; }
+.handle { fill: #8dd8e8; stroke: #141416; stroke-width: 0.05; cursor: nwse-resize; }
 .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; padding: 6px 4px 0; align-items: center; }
 .legend span { display: inline-flex; align-items: center; gap: 3px; }
 .legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }

@@ -1,5 +1,5 @@
 import { forbidden, invalid, notFound } from '../domain/errors.js';
-import { controllable, describePatch, validatePatch } from '../domain/deviceControl.js';
+import { controllable, describePatch, patchSatisfied, validatePatch } from '../domain/deviceControl.js';
 import { SCENES, SCENE_KEYS, defaultActions } from '../domain/scenes.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,13 +31,34 @@ export function createResidentControlService({ smartDevices, smartCommands, scen
   async function emitDevice(d) { bus.toHouse(d.house_id, 'device', residentPresent(d)); }
 
   /** อุปกรณ์/ฮับ/ระบบจำลอง ยืนยันผล → อัปเดตสถานะจริง แล้วแจ้งทุกเครื่อง */
-  async function finish(commandId, ok, message) {
+  let dispatcher = null; // ตัวเชื่อมอุปกรณ์จริง (integrationService) — ตั้งตอนประกอบระบบ
+  async function finish(commandId, ok, message, reported) {
     const c = await smartCommands.finish(commandId, ok ? 'confirmed' : 'failed', message);
     if (!c) return smartCommands.findById(commandId); // มีผลไปแล้ว
     let d = await smartDevices.findById(c.device_id);
-    if (ok && d) { d = await smartDevices.applyState(d.id, c.patch); await emitDevice(d); }
+    if (ok && d) {
+      const { action, ...rest } = c.patch || {}; // "action" (เช่น เริ่มดูดฝุ่น) เป็นคำสั่ง ไม่ใช่สถานะ
+      const st = { ...rest, ...(reported && typeof reported === 'object' ? reported : {}) };
+      if (Object.keys(st).length) d = await smartDevices.applyState(d.id, st);
+      await emitDevice(d);
+    }
     await emitCommand(c, d);
     return c;
+  }
+
+  /** อุปกรณ์จริงรายงานสถานะ → บันทึก แจ้งทุกเครื่อง และยืนยันคำสั่งที่รออยู่ถ้าสถานะตรงกับที่สั่ง */
+  async function reportState(deviceId, state, online) {
+    let d = await smartDevices.findById(deviceId);
+    if (!d) return null;
+    if (online !== undefined && !!online !== !!d.online) d = await smartDevices.setOnline(d.id, !!online);
+    if (state && typeof state === 'object' && Object.keys(state).length) d = await smartDevices.applyState(d.id, state);
+    await emitDevice(d);
+    if (state) {
+      for (const c of await smartCommands.pendingForDevice(d.id)) {
+        if (patchSatisfied(c.patch, d.state || {})) await finish(c.id, true, 'อุปกรณ์รายงานสถานะตรงกับคำสั่ง');
+      }
+    }
+    return d;
   }
 
   /** สร้างคำสั่ง (ตรวจสิทธิ์แล้ว) */
@@ -47,6 +68,7 @@ export function createResidentControlService({ smartDevices, smartCommands, scen
     const c = await smartCommands.create({ houseId: d.house_id, deviceId: d.id, patch: clean, source, requestedBy: userId });
     await emitCommand(c, d);
     if (d.integration === 'simulated') setTimeout(() => { finish(c.id, true, 'อุปกรณ์ทดลองตอบรับ').catch(() => {}); }, SIM_DELAY_MS);
+    else if (d.integration_id && dispatcher) Promise.resolve(dispatcher(d, clean, c.id)).catch((e) => finish(c.id, false, e.message).catch(() => {}));
     return c;
   }
 
@@ -103,6 +125,9 @@ export function createResidentControlService({ smartDevices, smartCommands, scen
 
   return {
     presentCommand,
+    setDispatcher(fn) { dispatcher = fn; },
+    finishCommand: (id, ok, message, state) => finish(id, ok, message, state),
+    reportState,
 
     /** POST /resident/devices/:id/control — เจ้าของบ้านและสมาชิก (ผู้เข้าชั่วคราวดูได้อย่างเดียว) */
     async control(user, deviceId, body = {}) {

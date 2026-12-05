@@ -39,6 +39,9 @@ export const config = Object.freeze({
   port: num('PORT', 3000),
   isProd: env.NODE_ENV === 'production',
   jwtSecret: env.JWT_SECRET || 'dev-secret-change-me',
+  // ตัวเชื่อมอุปกรณ์: กุญแจเข้ารหัสค่าลับ (ไม่ตั้ง = ใช้ JWT_SECRET) · อนุญาตที่อยู่ในวงแลน (ใช้ทดสอบ/ติดตั้งในบ้านเท่านั้น)
+  integrationKey: env.INTEGRATION_KEY || '',
+  integrationsAllowPrivate: env.INTEGRATIONS_ALLOW_PRIVATE === '1',
   pgUrl: env.PG_URL || '',
   pgSsl: env.PG_SSL === '1',
   mongoUrl: env.MONGO_URL || '',

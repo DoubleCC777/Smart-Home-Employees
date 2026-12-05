@@ -96,7 +96,7 @@ const floorsList = computed(() => house.floors.map((f) => ({ f, rooms: house.roo
 .panel { padding: 18px; }
 .head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .title { font-size: 20px; font-weight: 700; line-height: 1.25; }
-.ricon { width: 48px; height: 48px; flex: none; border-radius: 15px; display: grid; place-items: center; background: linear-gradient(135deg, rgba(var(--brand2-rgb), 0.9), rgba(var(--brand-rgb), 0.9)); color: #17152e; }
+.ricon { width: 48px; height: 48px; flex: none; border-radius: 15px; display: grid; place-items: center; background: linear-gradient(135deg, rgba(var(--brand2-rgb), 0.9), rgba(var(--brand-rgb), 0.9)); color: #141416; }
 .ricon.sm { width: 40px; height: 40px; border-radius: 12px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tile { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; background: rgba(var(--brand-rgb), 0.14); border: 1px solid rgba(var(--brand2-rgb), 0.14); }

@@ -12,29 +12,29 @@ export interface FurnitureItem { id?: string; kind: FurnitureKind; floor: number
 export interface FurnitureDef { name: string; w: number; d: number; cat: string; icon: string; color: number }
 
 export const FURNITURE: Record<FurnitureKind, FurnitureDef> = {
-  bed_double: { name: 'เตียงคู่', w: 1.6, d: 2.05, cat: 'ห้องนอน', icon: 'mdi-bed-king-outline', color: 0xf3efff },
-  bed_single: { name: 'เตียงเดี่ยว', w: 1.0, d: 2.0, cat: 'ห้องนอน', icon: 'mdi-bed-single-outline', color: 0xf3efff },
+  bed_double: { name: 'เตียงคู่', w: 1.6, d: 2.05, cat: 'ห้องนอน', icon: 'mdi-bed-king-outline', color: 0xfbf7f2 },
+  bed_single: { name: 'เตียงเดี่ยว', w: 1.0, d: 2.0, cat: 'ห้องนอน', icon: 'mdi-bed-single-outline', color: 0xfbf7f2 },
   wardrobe: { name: 'ตู้เสื้อผ้า', w: 1.2, d: 0.6, cat: 'ห้องนอน', icon: 'mdi-wardrobe-outline', color: 0x8b6a52 },
   nightstand: { name: 'โต๊ะข้างเตียง', w: 0.45, d: 0.4, cat: 'ห้องนอน', icon: 'mdi-lamp-outline', color: 0x8b6a52 },
-  sofa: { name: 'โซฟา', w: 2.1, d: 0.9, cat: 'นั่งเล่น', icon: 'mdi-sofa-outline', color: 0xa99be8 },
-  armchair: { name: 'อาร์มแชร์', w: 0.85, d: 0.85, cat: 'นั่งเล่น', icon: 'mdi-seat-outline', color: 0xa99be8 },
+  sofa: { name: 'โซฟา', w: 2.1, d: 0.9, cat: 'นั่งเล่น', icon: 'mdi-sofa-outline', color: 0xd8cbbd },
+  armchair: { name: 'อาร์มแชร์', w: 0.85, d: 0.85, cat: 'นั่งเล่น', icon: 'mdi-seat-outline', color: 0xd8cbbd },
   coffee_table: { name: 'โต๊ะกลาง', w: 1.0, d: 0.6, cat: 'นั่งเล่น', icon: 'mdi-table-furniture', color: 0x5e4535 },
-  tv: { name: 'ทีวี + ชั้นวาง', w: 1.6, d: 0.45, cat: 'นั่งเล่น', icon: 'mdi-television', color: 0x2a2745 },
-  rug: { name: 'พรม', w: 2.0, d: 1.4, cat: 'นั่งเล่น', icon: 'mdi-rug', color: 0x7565b5 },
+  tv: { name: 'ทีวี + ชั้นวาง', w: 1.6, d: 0.45, cat: 'นั่งเล่น', icon: 'mdi-television', color: 0x26262a },
+  rug: { name: 'พรม', w: 2.0, d: 1.4, cat: 'นั่งเล่น', icon: 'mdi-rug', color: 0xff8a4c },
   bookshelf: { name: 'ชั้นหนังสือ', w: 1.0, d: 0.35, cat: 'นั่งเล่น', icon: 'mdi-bookshelf', color: 0x8b6a52 },
   plant: { name: 'ต้นไม้', w: 0.45, d: 0.45, cat: 'นั่งเล่น', icon: 'mdi-flower-outline', color: 0x4f7a68 },
   dining_table: { name: 'โต๊ะอาหาร', w: 1.6, d: 0.9, cat: 'ห้องอาหาร/ครัว', icon: 'mdi-table-chair', color: 0x8b6a52 },
-  chair: { name: 'เก้าอี้', w: 0.45, d: 0.45, cat: 'ห้องอาหาร/ครัว', icon: 'mdi-chair-rolling', color: 0x7565b5 },
-  counter: { name: 'เคาน์เตอร์ครัว', w: 2.4, d: 0.6, cat: 'ห้องอาหาร/ครัว', icon: 'mdi-countertop-outline', color: 0xeceaf5 },
+  chair: { name: 'เก้าอี้', w: 0.45, d: 0.45, cat: 'ห้องอาหาร/ครัว', icon: 'mdi-chair-rolling', color: 0xff8a4c },
+  counter: { name: 'เคาน์เตอร์ครัว', w: 2.4, d: 0.6, cat: 'ห้องอาหาร/ครัว', icon: 'mdi-countertop-outline', color: 0xf2efeb },
   fridge: { name: 'ตู้เย็น', w: 0.75, d: 0.7, cat: 'ห้องอาหาร/ครัว', icon: 'mdi-fridge-outline', color: 0xd8dce8 },
-  stove: { name: 'เตา', w: 0.6, d: 0.6, cat: 'ห้องอาหาร/ครัว', icon: 'mdi-stove', color: 0x2a2745 },
+  stove: { name: 'เตา', w: 0.6, d: 0.6, cat: 'ห้องอาหาร/ครัว', icon: 'mdi-stove', color: 0x26262a },
   desk: { name: 'โต๊ะทำงาน', w: 1.3, d: 0.65, cat: 'ห้องทำงาน', icon: 'mdi-desk', color: 0x8b6a52 },
-  office_chair: { name: 'เก้าอี้ทำงาน', w: 0.6, d: 0.6, cat: 'ห้องทำงาน', icon: 'mdi-chair-rolling', color: 0x2a2745 },
+  office_chair: { name: 'เก้าอี้ทำงาน', w: 0.6, d: 0.6, cat: 'ห้องทำงาน', icon: 'mdi-chair-rolling', color: 0x26262a },
   toilet: { name: 'ชักโครก', w: 0.42, d: 0.7, cat: 'ห้องน้ำ', icon: 'mdi-toilet', color: 0xffffff },
   sink: { name: 'อ่างล้างหน้า', w: 0.6, d: 0.45, cat: 'ห้องน้ำ', icon: 'mdi-faucet', color: 0xffffff },
   bathtub: { name: 'อ่างอาบน้ำ', w: 1.6, d: 0.75, cat: 'ห้องน้ำ', icon: 'mdi-bathtub-outline', color: 0xffffff },
   shower: { name: 'ที่อาบน้ำ', w: 0.9, d: 0.9, cat: 'ห้องน้ำ', icon: 'mdi-shower', color: 0x8dd8e8 },
-  washer: { name: 'เครื่องซักผ้า', w: 0.6, d: 0.6, cat: 'ห้องน้ำ', icon: 'mdi-washing-machine', color: 0xeceaf5 },
+  washer: { name: 'เครื่องซักผ้า', w: 0.6, d: 0.6, cat: 'ห้องน้ำ', icon: 'mdi-washing-machine', color: 0xf2efeb },
   stairs: { name: 'บันได', w: 1.0, d: 2.8, cat: 'อื่นๆ', icon: 'mdi-stairs', color: 0x8b6a52 },
   car: { name: 'รถยนต์', w: 1.85, d: 4.5, cat: 'อื่นๆ', icon: 'mdi-car-side', color: 0x8dd8e8 },
 };
@@ -62,14 +62,14 @@ export function buildPiece(kind: FurnitureKind, colorHex?: string | null, shadow
     g.add(m);
     return m;
   };
-  const wood = 0x8b6a52; const dark = 0x2a2745; const white = 0xeceaf5;
+  const wood = 0x8b6a52; const dark = 0x26262a; const white = 0xf2efeb;
   switch (kind) {
     case 'bed_double': case 'bed_single':
       box(w, 0.32, d, wood, 0, 0, 0);
       box(w - 0.08, 0.2, d - 0.15, main, 0, 0.32, 0.05);
       box(w, 0.75, 0.08, wood, 0, 0, -d / 2 + 0.04);
-      box(w - 0.3, 0.1, 0.35, 0xf3efff, 0, 0.52, -d / 2 + 0.3);
-      box(w - 0.08, 0.05, d * 0.45, 0x7565b5, 0, 0.52, d * 0.2);
+      box(w - 0.3, 0.1, 0.35, 0xfbf7f2, 0, 0.52, -d / 2 + 0.3);
+      box(w - 0.08, 0.05, d * 0.45, 0xff8a4c, 0, 0.52, d * 0.2);
       break;
     case 'wardrobe': box(w, 2.0, d, main, 0, 0, 0); box(0.02, 1.7, 0.02, dark, 0, 0.15, d / 2); break;
     case 'nightstand': box(w, 0.5, d, main, 0, 0, 0); box(0.18, 0.3, 0.18, 0xffd8a8, 0, 0.5, 0, { emissive: 0xffb36b, emissiveIntensity: 0.4 }); break;
@@ -84,12 +84,12 @@ export function buildPiece(kind: FurnitureKind, colorHex?: string | null, shadow
     case 'coffee_table': box(w, 0.08, d, main, 0, 0.32, 0); box(w - 0.1, 0.32, d - 0.1, wood, 0, 0, 0); break;
     case 'tv':
       box(w, 0.45, d, dark, 0, 0, 0);
-      box(w * 0.9, 0.75, 0.06, 0x111022, 0, 0.6, -d / 2 + 0.08, { emissive: 0x3b3570, emissiveIntensity: 0.6 });
+      box(w * 0.9, 0.75, 0.06, 0x111022, 0, 0.6, -d / 2 + 0.08, { emissive: 0x2a3a55, emissiveIntensity: 0.6 });
       break;
     case 'rug': box(w, 0.02, d, main, 0, 0, 0, { roughness: 1 }, 0); break;
     case 'bookshelf':
       box(w, 1.8, d, main, 0, 0, 0);
-      for (let i = 0; i < 4; i++) box(w - 0.12, 0.25, 0.04, [0xa99be8, 0xffb36b, 0x8dd8e8, 0xeceaf5][i], 0, 0.15 + i * 0.42, d / 2 - 0.02, {}, 0);
+      for (let i = 0; i < 4; i++) box(w - 0.12, 0.25, 0.04, [0xd8cbbd, 0xffb36b, 0x8dd8e8, 0xf2efeb][i], 0, 0.15 + i * 0.42, d / 2 - 0.02, {}, 0);
       break;
     case 'plant': {
       box(0.32, 0.35, 0.32, white, 0, 0, 0);
@@ -103,7 +103,7 @@ export function buildPiece(kind: FurnitureKind, colorHex?: string | null, shadow
     case 'fridge': box(w, 1.8, d, main, 0, 0, 0, { metalness: 0.4, roughness: 0.4 }); box(0.03, 0.5, 0.03, dark, w / 2 - 0.1, 1.1, d / 2); break;
     case 'stove': box(w, 0.88, d, main, 0, 0, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.14, 0.02, 0.14, 0x555577, sx * 0.14, 0.88, sz * 0.14, {}, 0); break;
     case 'desk': box(w, 0.05, d, main, 0, 0.72, 0); box(0.05, 0.72, d, wood, -w / 2 + 0.05, 0, 0, {}, 0); box(0.05, 0.72, d, wood, w / 2 - 0.05, 0, 0, {}, 0);
-      box(0.55, 0.35, 0.04, 0x111022, 0, 0.77, -d / 2 + 0.12, { emissive: 0x3b3570, emissiveIntensity: 0.5 }); break;
+      box(0.55, 0.35, 0.04, 0x111022, 0, 0.77, -d / 2 + 0.12, { emissive: 0x2a3a55, emissiveIntensity: 0.5 }); break;
     case 'office_chair': box(0.5, 0.08, 0.5, main, 0, 0.42, 0); box(0.08, 0.42, 0.08, 0x555577, 0, 0, 0, {}, 0); box(0.5, 0.5, 0.06, main, 0, 0.5, -0.22); break;
     case 'toilet': box(0.38, 0.4, 0.45, main, 0, 0, 0.1); box(0.42, 0.75, 0.18, main, 0, 0, -0.26); break;
     case 'sink': box(w, 0.85, d, white, 0, 0, 0); box(w - 0.15, 0.05, d - 0.15, 0x8dd8e8, 0, 0.85, 0, {}, 0); break;

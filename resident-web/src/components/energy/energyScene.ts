@@ -38,15 +38,15 @@ export class EnergyScene {
     this.camera.position.set(11, 10, 12);
     this.camera.lookAt(0.6, 1.4, 0.6);
 
-    this.scene.add(new THREE.HemisphereLight(light ? 0xffffff : 0xcfc8ff, light ? 0xd8ccf0 : 0x221f3d, light ? 1.25 : 0.9));
+    this.scene.add(new THREE.HemisphereLight(light ? 0xffffff : 0xf1ece6, light ? 0xeadfd4 : 0x1c1c20, light ? 1.25 : 0.9));
     const key = new THREE.DirectionalLight(light ? 0xfff1d6 : 0xffe2c0, light ? 2.2 : 1.6);
     key.position.set(-6, 14, 6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
     Object.assign(key.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10 });
     this.scene.add(key);
 
     const C = light
-      ? { ground: 0xf4f0ff, ground2: 0xe7e0fb, wall: 0xffffff, wall2: 0xece8f7, roof: 0x2c2e5a, trim: 0xd9d2f1, path: 0xe2dbf5, grass: 0xd5ecd9 }
-      : { ground: 0x2a2650, ground2: 0x221f3d, wall: 0xd8d1f7, wall2: 0xb8afe6, roof: 0x1d1b3a, trim: 0x7565b5, path: 0x3b3566, grass: 0x35524c };
+      ? { ground: 0xfbf6f1, ground2: 0xefe5dc, wall: 0xffffff, wall2: 0xf1ebe5, roof: 0x2e3140, trim: 0xf2d6c4, path: 0xeee3d9, grass: 0xd5ecd9 }
+      : { ground: 0x232327, ground2: 0x18181b, wall: 0xe8e3dd, wall2: 0xc9c3bd, roof: 0x1b1b1f, trim: 0xff8a4c, path: 0x34343a, grass: 0x34503f };
     const box = (w: number, h: number, d: number, color: number, x: number, y: number, z: number, o: THREE.MeshStandardMaterialParameters = {}, r = 0.06, parent: THREE.Object3D = this.scene) => {
       const g = Math.min(w, h, d) > r * 2.2 ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d);
       const m = new THREE.Mesh(g, mat(color, o)); m.position.set(x, y + h / 2, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
@@ -84,7 +84,7 @@ export class EnergyScene {
 
     // แบตเตอรี่ติดผนังด้านข้าง
     const battery = new THREE.Group();
-    box(0.75, 1.25, 0.3, light ? 0xffffff : 0xece8f7, 0, 0, 0, {}, 0.08, battery);
+    box(0.75, 1.25, 0.3, light ? 0xffffff : 0xf2efeb, 0, 0, 0, {}, 0.08, battery);
     box(0.12, 0.5, 0.02, 0x7fe0b0, 0, 0.45, 0.16, { emissive: 0x7fe0b0, emissiveIntensity: 0.8 }, 0, battery);
     battery.position.set(1.55, 0.4, 1.5); battery.rotation.y = Math.PI / 2; this.scene.add(battery);
 
@@ -97,14 +97,14 @@ export class EnergyScene {
       const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 18), mat(0x1a1830));
       wh.rotation.z = Math.PI / 2; wh.position.set(sx * 0.9, 0.32, sz * 1.15); ev.add(wh);
     }
-    box(0.3, 1.1, 0.25, light ? 0xffffff : 0xd8d1f7, 1.4, 0, -1.6, {}, 0.06, ev);
+    box(0.3, 1.1, 0.25, light ? 0xffffff : 0xe8e3dd, 1.4, 0, -1.6, {}, 0.06, ev);
     ev.position.set(2.8, 0.06, 3.2); this.scene.add(ev);
 
     // เสาไฟฟ้า + สาย
     box(0.18, 5, 0.18, 0x8b7a68, 5.2, 0.06, -1.5, {}, 0.02);
     box(1.6, 0.12, 0.12, 0x8b7a68, 5.2, 4.6, -1.5, {}, 0.02);
     const wire = new THREE.CatmullRomCurve3([new THREE.Vector3(4.6, 4.65, -1.5), new THREE.Vector3(3, 3.9, -1), new THREE.Vector3(1.3, 2.7, -0.6)]);
-    this.scene.add(new THREE.Mesh(new THREE.TubeGeometry(wire, 30, 0.02, 6), mat(0x3b3566)));
+    this.scene.add(new THREE.Mesh(new THREE.TubeGeometry(wire, 30, 0.02, 6), mat(0x44444a)));
 
     // ต้นไม้
     for (const [x, z, s] of [[-5, 4, 1], [-4.2, -3.2, 0.8], [5.8, 4.2, 0.9]] as const) {

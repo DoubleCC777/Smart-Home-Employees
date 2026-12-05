@@ -132,7 +132,7 @@ async function remove() {
 .list { padding: 6px; }
 .mem { display: flex; align-items: center; gap: 12px; padding: 10px; min-height: 64px; }
 .mem + .mem { border-top: 1px solid rgba(var(--brand2-rgb), 0.12); }
-.av { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #17152e; }
+.av { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; }
 .grow { flex: 1; min-width: 0; }
 .nm { font-weight: 600; }
 .me { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: rgba(141, 216, 232, 0.2); color: var(--info-text); }

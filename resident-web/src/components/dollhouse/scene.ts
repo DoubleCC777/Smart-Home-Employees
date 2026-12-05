@@ -14,10 +14,10 @@ const WALL_T = 0.14;
 const LOW_WALL = 0.9;
 
 const C = {
-  extWall: 0x3b3566, extWallTop: 0x5b5296, intWall: 0xd8d1f7, wood: 0x8b6a52, woodDark: 0x5e4535, tile: 0xb9b3d3,
-  tileDark: 0x8f89ad, rug: 0x7565b5, sofa: 0xa99be8, fabric: 0x7565b5, white: 0xeceaf5, dark: 0x2a2745, metal: 0x9aa0b8,
-  glass: 0x8dd8e8, platform: 0x221f3d, grass: 0x35524c, path: 0x4a4568, tree: 0x4f7a68, tree2: 0x6a8f7d, trunk: 0x5e4535,
-  lampWarm: 0xffb36b, hover: 0x7565b5, select: 0x8dd8e8, pillow: 0xf3efff, edge: 0xa99be8,
+  extWall: 0x2e2e33, extWallTop: 0x45454c, intWall: 0xeae5df, wood: 0x9a7556, woodDark: 0x5e4535, tile: 0xc9c4be,
+  tileDark: 0x9b958f, rug: 0xe0703f, sofa: 0xd8cbbd, fabric: 0xff8a4c, white: 0xf2efeb, dark: 0x26262a, metal: 0x9aa0a8,
+  glass: 0x8dd8e8, platform: 0x1c1c20, grass: 0x34503f, path: 0x3a3a40, tree: 0x4f7a5a, tree2: 0x6a8f72, trunk: 0x5e4535,
+  lampWarm: 0xffb36b, hover: 0xff6b35, select: 0xffa45c, pillow: 0xfbf7f2, edge: 0xffa45c,
 };
 
 export interface MarkerTarget { el: HTMLElement; device: Device }
@@ -101,8 +101,8 @@ export class Dollhouse {
 
   // ------------------------------------------------------------------ สร้างฉาก
   private setupLights() {
-    this.scene.add(new THREE.HemisphereLight(0xc9c0ff, 0x1b1834, 1.1));
-    this.scene.add(new THREE.AmbientLight(0x6c62a8, 0.35));
+    this.scene.add(new THREE.HemisphereLight(0xf2ece6, 0x1c1a18, 1.1));
+    this.scene.add(new THREE.AmbientLight(0x8a8580, 0.35));
     const sun = new THREE.DirectionalLight(0xfff0dc, 1.6);
     sun.position.set(14, 22, 10);
     sun.castShadow = true;
@@ -110,7 +110,7 @@ export class Dollhouse {
     sun.shadow.camera.left = -18; sun.shadow.camera.right = 18; sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
     sun.shadow.bias = -0.0008;
     this.scene.add(sun, sun.target);
-    const rim = new THREE.DirectionalLight(0x8dd8e8, 0.45);
+    const rim = new THREE.DirectionalLight(0xffd2b0, 0.35);
     rim.position.set(-12, 8, -10);
     this.scene.add(rim);
   }
@@ -385,7 +385,7 @@ export class Dollhouse {
       if (!g) continue;
       const on = !!d.state.on && d.online;
       const color = new THREE.Color(typeof d.state.color === 'string' ? d.state.color : '#FFD8A8');
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), mat(on ? color.getHex() : 0x5a5578, { emissive: on ? color.getHex() : 0x000000, emissiveIntensity: on ? 2.5 : 0 }));
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), mat(on ? color.getHex() : 0x55555c, { emissive: on ? color.getHex() : 0x000000, emissiveIntensity: on ? 2.5 : 0 }));
       bulb.position.set(d.position.x, Math.min(d.position.y, WALL_H - 0.2), d.position.z);
       bulb.userData.roomId = d.room_id;
       g.add(bulb);

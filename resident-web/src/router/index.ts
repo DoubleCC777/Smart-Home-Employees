@@ -17,6 +17,7 @@ const router = createRouter({
     { path: '/members', name: 'members', component: () => import('@/views/MembersView.vue'), meta: { title: 'สมาชิกในบ้าน' } },
     { path: '/energy', name: 'energy', component: () => import('@/views/EnergyView.vue'), meta: { title: 'พลังงาน' } },
     { path: '/layout', name: 'layout', component: () => import('@/views/LayoutView.vue'), meta: { title: 'จัดบ้านของฉัน' } },
+    { path: '/connect', name: 'connect', component: () => import('@/views/ConnectView.vue'), meta: { title: 'เชื่อมต่ออุปกรณ์' } },
     { path: '/map', name: 'map', component: () => import('@/views/MapView.vue'), meta: { title: 'แผนที่และพื้นที่บ้าน' } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

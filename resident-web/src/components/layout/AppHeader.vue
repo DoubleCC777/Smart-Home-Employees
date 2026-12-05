@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { useDisplay, useTheme } from 'vuetify';
 import { useThemeStore } from '@/stores/theme';
 import { useAuthStore } from '@/stores/auth';
@@ -19,7 +19,6 @@ const toggleTheme = () => themeStore.toggle(vTheme as unknown as { global: { nam
 const now = useClock();
 const coords = computed(() => (house.dashboard ? { lat: house.dashboard.house.lat, lng: house.dashboard.house.lng } : null));
 const weather = useWeather(coords);
-const addDialog = ref(false);
 const canAdd = computed(() => house.current?.role === 'owner');
 const greet = computed(() => {
   const h = now.value.getHours();
@@ -65,23 +64,12 @@ const greet = computed(() => {
         <v-icon>mdi-bell-outline</v-icon>
         <span v-if="notes.unread" class="badge">{{ notes.unread > 9 ? '9+' : notes.unread }}</span>
       </router-link>
-      <v-btn v-if="canAdd" color="secondary" class="add d-none d-sm-flex" :icon="!mdAndUp" :prepend-icon="mdAndUp ? 'mdi-plus' : undefined" @click="addDialog = true">
+      <v-btn v-if="canAdd" color="secondary" class="add d-none d-sm-flex" :icon="!mdAndUp" :prepend-icon="mdAndUp ? 'mdi-plus' : undefined" to="/connect">
         <v-icon v-if="!mdAndUp">mdi-plus</v-icon>
         <span v-else>เพิ่มอุปกรณ์</span>
       </v-btn>
     </div>
 
-    <v-dialog v-model="addDialog" max-width="440">
-      <div class="glass glass-strong pa-6">
-        <div class="d-flex align-center ga-3 mb-3">
-          <div class="dlg-ic"><v-icon>mdi-plus-network-outline</v-icon></div>
-          <div class="text-h6">เพิ่มอุปกรณ์</div>
-        </div>
-        <p class="muted mb-3">การเชื่อมอุปกรณ์จริง (ไฟ แอร์ ม่าน ปลั๊ก ผ่าน Tuya / Home Assistant) จะเปิดในส่วนที่ 2 ของระบบ</p>
-        <p class="muted text-body-2">ตอนนี้กล้องที่ติดตั้งโดยนิติบุคคลจะขึ้นในบ้าน 3D ให้อัตโนมัติ</p>
-        <v-btn block color="primary" class="mt-4" @click="addDialog = false">เข้าใจแล้ว</v-btn>
-      </div>
-    </v-dialog>
   </header>
 </template>
 
@@ -101,7 +89,6 @@ const greet = computed(() => {
 .temp { font-weight: 700; }
 .round { cursor: pointer; font: inherit; position: relative; width: 46px; height: 46px; border-radius: 50% !important; display: grid; place-items: center; color: var(--text); text-decoration: none; }
 .badge { position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #ff7a8a; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
-.add { height: 46px !important; color: #17152e !important; font-weight: 700; }
-.dlg-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: rgba(var(--brand-rgb), 0.4); }
+.add { height: 46px !important; color: #141416 !important; font-weight: 700; }
 @media (max-width: 599px) { .hello { font-size: 18px; } .sub { font-size: 12px; } .avatar { width: 42px; height: 42px; font-size: 18px; } .round, .chip { height: 42px; } .round { width: 42px; } }
 </style>

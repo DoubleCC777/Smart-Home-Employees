@@ -7,7 +7,7 @@ test('validatePatch: รับเฉพาะฟิลด์และช่ว�
   assert.deepEqual(validatePatch('light', { on: true, brightness: 40.4, color: '#AABBCC' }), { on: true, brightness: 40, color: '#aabbcc' });
   assert.deepEqual(validatePatch('curtain', { position: 0 }), { position: 0, open: false });
   assert.throws(() => validatePatch('ac', { temp: 40 }), /16–30/);
-  assert.throws(() => validatePatch('ac', { mode: 'heat' }), /cool/);
+  assert.throws(() => validatePatch('ac', { mode: 'turbo' }), /cool/);
   assert.throws(() => validatePatch('light', { temp: 25 }), /สั่ง "temp"/);
   assert.throws(() => validatePatch('camera', { on: true }), /สั่งงานไม่ได้/);
   assert.throws(() => validatePatch('plug', {}), /ไม่มีค่า/);
@@ -30,4 +30,15 @@ test('defaultActions: ฉากเริ่มต้นสร้างจาก�
   assert.deepEqual(night.find((a) => a.device_id === 'a2').patch, { on: false });
   assert.deepEqual(night.find((a) => a.device_id === 'c1').patch, { position: 0 });
   for (const k of SCENE_KEYS) for (const a of defaultActions(k, devs, rooms)) assert.ok(a.device_id && a.patch);
+});
+
+test('ชนิดอุปกรณ์ใหม่: กลอน พัดลม ทีวี หุ่นยนต์ดูดฝุ่น + ยืนยันผล', async () => {
+  const { patchSatisfied } = await import('./deviceControl.js');
+  assert.deepEqual(validatePatch('lock', { locked: true }), { locked: true });
+  assert.deepEqual(validatePatch('fan', { on: true, speed: 55 }), { on: true, speed: 55 });
+  assert.deepEqual(validatePatch('vacuum', { action: 'dock' }), { action: 'dock' });
+  assert.throws(() => validatePatch('motion', { on: true }), /สั่งงานไม่ได้/);
+  assert.ok(patchSatisfied({ on: true, brightness: 50 }, { on: true, brightness: 51 }));
+  assert.ok(!patchSatisfied({ on: true }, { on: false }));
+  assert.ok(patchSatisfied({ position: 0, open: false }, { position: 0 }));
 });

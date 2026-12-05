@@ -68,7 +68,7 @@ const detail = (e: SecurityEvent) => {
           <v-chip v-for="[k, l] in CATS" :key="k" :value="k" variant="tonal">{{ l }}</v-chip>
         </v-chip-group>
         <div class="d-flex align-center ga-2">
-          <v-switch v-model="unacked" label="ยังไม่รับทราบ" color="accent" hide-details density="compact" inset />
+          <v-switch v-model="unacked" label="ยังไม่รับทราบ" color="primary" hide-details density="compact" inset />
           <v-btn variant="text" size="small" color="secondary" @click="ackAll">รับทราบทั้งหมด</v-btn>
         </div>
       </div>
@@ -133,7 +133,7 @@ const detail = (e: SecurityEvent) => {
 .sev { width: 52px; height: 52px; flex: none; border-radius: 14px; display: grid; place-items: center; background: rgba(141, 216, 232, 0.14); color: var(--info-text); }
 .ev.warning .sev { background: rgba(255, 179, 107, 0.16); color: var(--warn-text); }
 .ev.critical .sev { background: rgba(255, 122, 138, 0.18); color: var(--bad-text); }
-.thumb { width: 72px; height: 52px; flex: none; border-radius: 12px; overflow: hidden; padding: 0; border: 0; cursor: pointer; background: #0f0d22; }
+.thumb { width: 72px; height: 52px; flex: none; border-radius: 12px; overflow: hidden; padding: 0; border: 0; cursor: pointer; background: #0c0c0e; }
 .thumb img, .big { width: 100%; height: 100%; object-fit: cover; display: block; }
 .big { border-radius: 14px; max-height: 70vh; object-fit: contain; }
 .grow { flex: 1; min-width: 0; }
@@ -142,10 +142,10 @@ const detail = (e: SecurityEvent) => {
 .err { color: var(--bad-text); padding: 6px 2px; }
 .cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .cam { overflow: hidden; padding: 0; }
-.snap { position: relative; aspect-ratio: 16 / 10; background: #0f0d22; display: grid; place-items: center; }
+.snap { position: relative; aspect-ratio: 16 / 10; background: #0c0c0e; display: grid; place-items: center; }
 .snap img { width: 100%; height: 100%; object-fit: cover; }
 .no { display: flex; gap: 6px; align-items: center; }
 .badge { position: absolute; top: 8px; left: 8px; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: rgba(127, 224, 176, 0.9); color: #10261b; font-weight: 600; }
 .badge.offline { background: rgba(255, 122, 138, 0.9); color: #2b0d12; }
-:deep(.chip-on) { background: linear-gradient(135deg, var(--brand-2), var(--brand)) !important; color: #17152e !important; }
+:deep(.chip-on) { background: linear-gradient(135deg, var(--brand-2), var(--brand)) !important; color: #141416 !important; }
 </style>

@@ -88,21 +88,21 @@ export function cameraSpots(footprint) {
   ];
 }
 
-/** พลังงานโดยประมาณ (วัตต์) จากสถานะอุปกรณ์ */
+/** พลังงาน (วัตต์): ใช้ค่าที่อุปกรณ์รายงานจริง (power_w) ก่อน ไม่มีจึงประมาณจากสถานะ */
+const TYPICAL_W = { ac: 900, heater: 3500, fan: 45, tv: 110, speaker: 15, vacuum: 30, humidifier: 25, air_purifier: 35, switch: 0 };
 export function estimateWatts(dev) {
   const s = dev.state || {};
-  switch (dev.kind) {
-    case 'light': return s.on ? Math.round(12 * (Number(s.brightness ?? 100) / 100)) : 0;
-    case 'ac': return s.on ? 900 : 0;
-    case 'plug': return s.on ? Number(s.power_w || 0) : 0;
-    case 'curtain': return 0;
-    default: return 1;
-  }
+  if (s.power_w != null && Number.isFinite(Number(s.power_w))) return dev.kind === 'power_meter' ? 0 : Math.max(0, Math.round(Number(s.power_w)));
+  if (!isOn(dev)) return dev.kind === 'curtain' || dev.kind === 'garage_door' ? 0 : (['light', 'ac', 'plug', ...Object.keys(TYPICAL_W)].includes(dev.kind) ? 0 : 1);
+  if (dev.kind === 'light') return Math.round(12 * (Number(s.brightness ?? 100) / 100));
+  return TYPICAL_W[dev.kind] ?? 0;
 }
 
 export function isOn(dev) {
   const s = dev.state || {};
-  if (dev.kind === 'curtain') return Number(s.position || 0) > 0;
-  if (['light', 'ac', 'plug'].includes(dev.kind)) return !!s.on;
+  if (dev.kind === 'curtain' || dev.kind === 'garage_door') return Number(s.position || 0) > 0;
+  if (dev.kind === 'lock') return s.locked === false;
+  if (dev.kind === 'vacuum') return s.status === 'cleaning';
+  if ('on' in s) return !!s.on;
   return false;
 }

@@ -124,7 +124,7 @@ onBeforeUnmount(() => { map?.remove(); map = null; });
           <div class="st"><v-icon>mdi-tune-variant</v-icon> ตั้งค่า</div>
           <div class="lbl">รัศมี <b>{{ radius }} เมตร</b></div>
           <v-slider v-model="radius" :min="50" :max="1000" :step="10" color="warning" hide-details :disabled="!isOwner" @update:model-value="dirty = true" />
-          <div class="row"><span>เปลี่ยนโหมดอัตโนมัติ</span><v-switch v-model="auto" color="warning" inset hide-details density="compact" :disabled="!isOwner" @update:model-value="dirty = true" /></div>
+          <div class="row"><span>เปลี่ยนโหมดอัตโนมัติ</span><v-switch v-model="auto" color="primary" inset hide-details density="compact" :disabled="!isOwner" @update:model-value="dirty = true" /></div>
           <div class="muted text-caption mb-3">ทุกคนออกจากพื้นที่ → โหมด "ไม่อยู่บ้าน" · มีคนกลับมา → "อยู่บ้าน"</div>
           <template v-if="isOwner">
             <v-btn block variant="tonal" prepend-icon="mdi-crosshairs-gps" :loading="locating" class="mb-2" @click="useHere">ใช้ตำแหน่งปัจจุบันเป็นบ้าน</v-btn>

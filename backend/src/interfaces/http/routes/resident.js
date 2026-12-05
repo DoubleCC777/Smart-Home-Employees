@@ -64,6 +64,31 @@ export function registerResidentRoutes(app, { services }) {
   app.get('/resident/layout/templates/:key', a, (req) => layout.template(req.user, req.params.key, req.query));
   app.put('/resident/layout', { ...a, ...limit(20), bodyLimit: 512 * 1024 }, (req) => layout.save(req.user, req.query, req.body));
 
+  // ---- ตัวเชื่อมอุปกรณ์สมาร์ทโฮม (เจ้าของบ้านจัดการ · สมาชิกดูได้) — ค่าลับไม่ถูกส่งกลับ
+  const ig = services.integrations;
+  app.get('/resident/integrations/kinds', a, () => ({ connectors: ig.catalog(), device_types: ig.types() }));
+  app.get('/resident/integrations', a, (req) => ig.list(req.user, req.query));
+  app.post('/resident/integrations', { ...a, ...limit(10) }, (req) => ig.create(req.user, req.query, req.body));
+  app.put('/resident/integrations/:id', { ...a, ...limit(20) }, (req) => ig.update(req.user, req.params.id, req.body));
+  app.delete('/resident/integrations/:id', { ...a, ...limit(20) }, (req) => ig.remove(req.user, req.params.id));
+  app.post('/resident/integrations/:id/test', { ...a, ...limit(20) }, (req) => ig.test(req.user, req.params.id));
+  app.get('/resident/integrations/:id/discover', { ...a, ...limit(20) }, (req) => ig.discover(req.user, req.params.id));
+  app.post('/resident/integrations/:id/import', { ...a, ...limit(20), bodyLimit: 256 * 1024 }, (req) => ig.importDevices(req.user, req.params.id, req.body));
+  app.put('/resident/devices/:id', { ...a, ...limit(30) }, (req) => ig.updateDevice(req.user, req.params.id, req.body));
+  app.delete('/resident/devices/:id', { ...a, ...limit(30) }, (req) => ig.removeDevice(req.user, req.params.id));
+  // ระบบในบ้านเรียกเข้ามา (ไม่ใช้บัญชีผู้ใช้): รายงานสถานะ (เซ็น HMAC หรือ Bearer) · ฮับดึงคำสั่ง/ยืนยันผล
+  app.register(async (pub) => {
+    pub.removeContentTypeParser('application/json');
+    pub.addContentTypeParser('application/json', { parseAs: 'string', bodyLimit: 256 * 1024 }, (req, body, done) => {
+      req.rawBody = body;
+      if (!body) return done(null, {});
+      try { done(null, JSON.parse(body)); } catch { done(Object.assign(new Error('JSON ไม่ถูกต้อง'), { statusCode: 400 })); }
+    });
+    pub.post('/integrations/:id/report', limit(600), (req) => ig.inboundReport(req.params.id, req.headers, req.rawBody || '', req.body));
+    pub.get('/integrations/:id/hub/pending', limit(120), (req) => ig.hubPending(req.params.id, req.headers));
+    pub.post('/integrations/:id/hub/ack', limit(600), (req) => ig.hubAck(req.params.id, req.headers, req.body));
+  });
+
   // ---- สมาชิกบ้าน: เจ้าของบ้านเพิ่มคนด้วยชื่อ + เบอร์โทร
   app.post('/resident/members', { ...a, ...limit(10) }, (req) => household.addMember(req.user, req.query, req.body));
 

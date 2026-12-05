@@ -47,7 +47,7 @@ export function createResidentRepositories(db) {
     findById: (id) => one(q(`SELECT ${ROOM_COLS} FROM rooms WHERE id=$1`, [id])),
   };
 
-  const SD_COLS = `id, house_id, room_id, kind, name, pos_x, pos_y, pos_z, state, online, reported_at, integration, camera_device_id`;
+  const SD_COLS = `id, house_id, room_id, kind, name, pos_x, pos_y, pos_z, state, online, reported_at, integration, camera_device_id, integration_id, external_id`;
   const smartDevices = {
     list: (houseId, roomId) => many(roomId
       ? q(`SELECT ${SD_COLS} FROM smart_devices WHERE house_id=$1 AND room_id=$2 ORDER BY kind, name`, [houseId, roomId])
@@ -62,6 +62,16 @@ export function createResidentRepositories(db) {
     /** สถานะจริงที่อุปกรณ์/ฮับยืนยันแล้ว (merge กับของเดิม) */
     applyState: (id, patch) => one(q(
       `UPDATE smart_devices SET state = state || $2::jsonb, reported_at = now(), online = true WHERE id=$1 RETURNING ${SD_COLS}`, [id, JSON.stringify(patch)])),
+    setOnline: (id, online) => one(q(`UPDATE smart_devices SET online=$2, reported_at=now() WHERE id=$1 RETURNING ${SD_COLS}`, [id, online])),
+    byExternal: (integrationId, ext) => one(q(`SELECT ${SD_COLS} FROM smart_devices WHERE integration_id=$1 AND external_id=$2`, [integrationId, ext])),
+    listByIntegration: (integrationId) => many(q(`SELECT ${SD_COLS} FROM smart_devices WHERE integration_id=$1`, [integrationId])),
+    createLinked: (houseId, d) => one(q(
+      `INSERT INTO smart_devices(house_id, room_id, kind, name, pos_x, pos_y, pos_z, state, online, integration, integration_id, external_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12) RETURNING ${SD_COLS}`,
+      [houseId, d.roomId ?? null, d.kind, d.name, d.x, d.y, d.z, JSON.stringify(d.state || {}), d.online ?? true, d.integration, d.integrationId, d.externalId])),
+    rename: (id, name, roomId, pos) => one(q(
+      `UPDATE smart_devices SET name=$2, room_id=$3, pos_x=coalesce($4, pos_x), pos_z=coalesce($5, pos_z) WHERE id=$1 RETURNING ${SD_COLS}`, [id, name, roomId, pos?.x ?? null, pos?.z ?? null])),
+    remove: (id) => q('DELETE FROM smart_devices WHERE id=$1', [id]),
   };
 
   // ---- คำสั่งไปยังอุปกรณ์ (pending → confirmed / failed / unconfirmed)
@@ -81,6 +91,10 @@ export function createResidentRepositories(db) {
        WHERE status='pending' AND created_at < now() - make_interval(secs => $1::int)
        RETURNING id, house_id, device_id, patch, source, status, message, requested_by, created_at, finished_at`, [seconds])),
     pending: (houseId) => many(q(`SELECT ${CMD_COLS} FROM smart_commands c WHERE c.house_id=$1 AND c.status='pending' ORDER BY c.created_at`, [houseId])),
+    pendingForDevice: (deviceId) => many(q(`SELECT ${CMD_COLS} FROM smart_commands c WHERE c.device_id=$1 AND c.status='pending' ORDER BY c.created_at`, [deviceId])),
+    pendingForIntegration: (integrationId) => many(q(
+      `SELECT c.id, c.patch, c.created_at, d.external_id FROM smart_commands c JOIN smart_devices d ON d.id=c.device_id
+       WHERE d.integration_id=$1 AND c.status='pending' ORDER BY c.created_at LIMIT 50`, [integrationId])),
     recent: (houseId, limit = 30) => many(q(
       `SELECT ${CMD_COLS}, d.name AS device_name, d.kind AS device_kind, u.name AS requested_by_name
        FROM smart_commands c JOIN smart_devices d ON d.id=c.device_id LEFT JOIN users u ON u.id=c.requested_by
@@ -240,5 +254,18 @@ export function createResidentRepositories(db) {
     }),
   };
 
-  return { residentUsers, otps, rooms, smartDevices, smartCommands, scenes, household, consents, activations, layout };
+  // ---- ตัวเชื่อมอุปกรณ์ (ค่าลับเข้ารหัสไว้ในคอลัมน์ secret)
+  const IG_COLS = 'id, house_id, kind, name, config, secret, status, last_error, last_sync_at, created_at';
+  const integrations = {
+    list: (houseId) => many(q(`SELECT ${IG_COLS}, (SELECT count(*) FROM smart_devices d WHERE d.integration_id=i.id)::int AS devices FROM integrations i WHERE house_id=$1 ORDER BY created_at`, [houseId])),
+    get: (id) => one(q(`SELECT ${IG_COLS} FROM integrations WHERE id=$1`, [id])),
+    allOfKinds: (kinds) => many(q(`SELECT ${IG_COLS} FROM integrations WHERE kind = ANY($1::text[]) AND status <> 'disabled'`, [kinds])),
+    create: (r) => one(q(`INSERT INTO integrations(house_id, kind, name, config, secret, created_by) VALUES ($1,$2,$3,$4::jsonb,$5,$6) RETURNING ${IG_COLS}`,
+      [r.houseId, r.kind, r.name, JSON.stringify(r.config || {}), r.secret || null, r.userId || null])),
+    update: (id, r) => one(q(`UPDATE integrations SET name=$2, config=$3::jsonb, secret=$4 WHERE id=$1 RETURNING ${IG_COLS}`, [id, r.name, JSON.stringify(r.config || {}), r.secret || null])),
+    setStatus: (id, status, err) => q(`UPDATE integrations SET status=$2, last_error=$3, last_sync_at=CASE WHEN $2='ok' THEN now() ELSE last_sync_at END WHERE id=$1`, [id, status, err ? String(err).slice(0, 300) : null]),
+    remove: (id) => q('DELETE FROM integrations WHERE id=$1', [id]),
+  };
+
+  return { residentUsers, otps, rooms, smartDevices, smartCommands, scenes, household, consents, activations, layout, integrations };
 }

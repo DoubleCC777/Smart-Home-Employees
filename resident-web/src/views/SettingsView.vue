@@ -67,7 +67,7 @@ onMounted(load);
     <div class="glass pa-4 mb-3">
       <div class="row">
         <span><v-icon class="mr-1">{{ themeStore.light ? 'mdi-white-balance-sunny' : 'mdi-weather-night' }}</v-icon> ธีมสว่าง</span>
-        <v-switch :model-value="themeStore.light" color="accent" inset hide-details density="compact" aria-label="ธีมสว่าง" @update:model-value="setTheme" />
+        <v-switch :model-value="themeStore.light" color="primary" inset hide-details density="compact" aria-label="ธีมสว่าง" @update:model-value="setTheme" />
       </div>
     </div>
 
@@ -76,14 +76,14 @@ onMounted(load);
       <div v-if="loading" class="text-center py-6"><v-progress-circular indeterminate color="secondary" /></div>
       <template v-else-if="prefs">
         <div class="lbl">ช่องทาง</div>
-        <div class="row"><span><v-icon size="18">mdi-bell-outline</v-icon> ในแอป</span><v-switch v-model="prefs.channels.inapp" color="accent" inset hide-details density="compact" aria-label="แจ้งในแอป" /></div>
-        <div class="row"><span><v-icon size="18">mdi-cellphone-message</v-icon> แจ้งเตือนบนมือถือ (Push)</span><v-switch v-model="prefs.channels.push" color="accent" inset hide-details density="compact" aria-label="Push" /></div>
-        <div class="row"><span><v-icon size="18">mdi-chat-outline</v-icon> LINE</span><v-switch v-model="prefs.channels.line" color="accent" inset hide-details density="compact" aria-label="LINE" /></div>
+        <div class="row"><span><v-icon size="18">mdi-bell-outline</v-icon> ในแอป</span><v-switch v-model="prefs.channels.inapp" color="primary" inset hide-details density="compact" aria-label="แจ้งในแอป" /></div>
+        <div class="row"><span><v-icon size="18">mdi-cellphone-message</v-icon> แจ้งเตือนบนมือถือ (Push)</span><v-switch v-model="prefs.channels.push" color="primary" inset hide-details density="compact" aria-label="Push" /></div>
+        <div class="row"><span><v-icon size="18">mdi-chat-outline</v-icon> LINE</span><v-switch v-model="prefs.channels.line" color="primary" inset hide-details density="compact" aria-label="LINE" /></div>
         <div class="muted text-caption mb-2">Push และ LINE ต้องเชื่อมบัญชีไว้ก่อนในแอปหลัก</div>
 
         <div class="lbl">เงื่อนไข</div>
-        <div class="row"><span>แจ้ง "พบคน/รถ/สัตว์" เฉพาะตอนไม่อยู่บ้าน</span><v-switch v-model="prefs.away_only" color="accent" inset hide-details density="compact" aria-label="เฉพาะไม่อยู่บ้าน" /></div>
-        <div class="row"><span>ช่วงเวลาห้ามรบกวน</span><v-switch v-model="quiet" color="accent" inset hide-details density="compact" aria-label="ห้ามรบกวน" /></div>
+        <div class="row"><span>แจ้ง "พบคน/รถ/สัตว์" เฉพาะตอนไม่อยู่บ้าน</span><v-switch v-model="prefs.away_only" color="primary" inset hide-details density="compact" aria-label="เฉพาะไม่อยู่บ้าน" /></div>
+        <div class="row"><span>ช่วงเวลาห้ามรบกวน</span><v-switch v-model="quiet" color="primary" inset hide-details density="compact" aria-label="ห้ามรบกวน" /></div>
         <div v-if="quiet" class="d-flex align-center ga-2 mb-2">
           <input v-model="qFrom" type="time" class="time" aria-label="เริ่ม" /> ถึง <input v-model="qTo" type="time" class="time" aria-label="สิ้นสุด" />
           <span class="muted text-caption">(ยกเว้นเหตุฉุกเฉิน)</span>
@@ -93,7 +93,7 @@ onMounted(load);
           <div class="lbl">{{ CAT[cat] || cat }}</div>
           <div v-for="t in types" :key="t.type" class="row">
             <span>{{ t.label }} <span v-if="t.severity === 'critical'" class="crit">สำคัญ</span></span>
-            <v-switch :model-value="!off.includes(t.type)" color="accent" inset hide-details density="compact" :aria-label="t.label" @update:model-value="toggle(t.type, $event)" />
+            <v-switch :model-value="!off.includes(t.type)" color="primary" inset hide-details density="compact" :aria-label="t.label" @update:model-value="toggle(t.type, $event)" />
           </div>
         </div>
 
