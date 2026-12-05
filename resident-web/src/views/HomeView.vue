@@ -54,7 +54,8 @@ function onSelectRoom(id: string | null) {
           ref="scene"
           :rooms="dash.rooms"
           :devices="dash.devices"
-          :footprint="dash.footprint"
+          :footprint="dash.layout ? { ...dash.layout.footprint, floors: dash.layout.floors } : dash.footprint"
+          :furniture="dash.layout?.furniture ?? null"
           :floor="house.floor"
           :roof="house.roofVisible"
           :selected-room-id="house.selectedRoomId"
@@ -78,6 +79,7 @@ function onSelectRoom(id: string | null) {
           <button aria-label="ซูมเข้า" @click="scene?.zoomIn()"><v-icon>mdi-plus</v-icon></button>
           <button aria-label="ซูมออก" @click="scene?.zoomOut()"><v-icon>mdi-minus</v-icon></button>
           <button aria-label="มุมมองเริ่มต้น" @click="house.clearSelection(); scene?.resetView()"><v-icon>mdi-crosshairs-gps</v-icon></button>
+          <router-link v-if="house.current?.role === 'owner'" to="/layout" class="zl" aria-label="จัดบ้านของฉัน" title="จัดบ้านของฉัน"><v-icon>mdi-home-edit-outline</v-icon></router-link>
         </div>
 
         <div v-if="dash.stats.simulated" class="sim-badge"><v-icon size="14">mdi-flask-outline</v-icon> อุปกรณ์ทดลอง</div>
@@ -142,7 +144,8 @@ function onSelectRoom(id: string | null) {
 .ctl.on { background: rgba(141, 216, 232, 0.35); }
 .zoom { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; padding: 4px; border-radius: 18px !important; }
 .zoom button { width: 42px; height: 42px; border: 0; background: transparent; color: #fff; border-radius: 14px; cursor: pointer; }
-.zoom button:hover { background: rgba(117, 101, 181, 0.35); }
+.zoom button:hover, .zl:hover { background: rgba(117, 101, 181, 0.35); }
+.zl { width: 42px; height: 42px; display: grid; place-items: center; color: #fff; border-radius: 14px; }
 .sim-badge { position: absolute; left: 14px; top: 14px; padding: 4px 10px; border-radius: 999px; font-size: 12px; background: rgba(255, 179, 107, 0.16); color: #ffd2a6; border: 1px dashed rgba(255, 179, 107, 0.5); pointer-events: none; }
 .members { position: absolute; left: 14px; bottom: 14px; right: 74px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .member { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px !important; flex: none; }

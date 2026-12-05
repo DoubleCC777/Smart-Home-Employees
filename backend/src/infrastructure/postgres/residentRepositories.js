@@ -197,5 +197,48 @@ export function createResidentRepositories(db) {
     inScope: async (id, scope) => !!(await one(q(`SELECT 1 FROM resident_activations a WHERE a.id=$2 AND ${scopeSql(1)}`, [scope, id]))),
   };
 
-  return { residentUsers, otps, rooms, smartDevices, smartCommands, scenes, household, consents, activations };
+  // ---- จัดบ้านของฉัน: ขนาดบ้าน ห้อง เฟอร์นิเจอร์ ตำแหน่งอุปกรณ์ — บันทึกทั้งผังในธุรกรรมเดียว
+  const layout = {
+    get: (houseId) => one(q('SELECT width, depth, floors, furnished, updated_at FROM house_layouts WHERE house_id=$1', [houseId])),
+    furniture: (houseId) => many(q('SELECT id, floor, kind, x, z, rot, color FROM house_furniture WHERE house_id=$1 ORDER BY floor, sort', [houseId])),
+    /** rooms: [{id|null, name, kind, floor, x, z, w, d}] · devices: [{id, x, z, room_id}] (room_id อ้าง id เดิม หรือ tmp ของห้องใหม่) */
+    save: (houseId, d, userId) => db.tx(async (t) => {
+      const tq = (sql, params) => t.query(sql, params);
+      await tq(`INSERT INTO house_layouts(house_id, width, depth, floors, furnished, updated_by, updated_at) VALUES ($1,$2,$3,$4,true,$5,now())
+        ON CONFLICT (house_id) DO UPDATE SET width=$2, depth=$3, floors=$4, furnished=true, updated_by=$5, updated_at=now()`,
+      [houseId, d.footprint.w, d.footprint.d, d.floors, userId]);
+      const existing = (await tq('SELECT id FROM rooms WHERE house_id=$1', [houseId])).rows.map((r) => r.id);
+      const keep = new Set(d.rooms.filter((r) => r.existing).map((r) => r.id));
+      const idMap = new Map();
+      for (const id of existing) if (!keep.has(id)) {
+        await tq('UPDATE smart_devices SET room_id=NULL WHERE room_id=$1', [id]);
+        await tq('DELETE FROM rooms WHERE id=$1 AND house_id=$2', [id, houseId]);
+      }
+      let sort = 0;
+      for (const r of d.rooms) {
+        if (r.existing) {
+          await tq(`UPDATE rooms SET name=$3, kind=$4, floor=$5, x=$6, z=$7, w=$8, d=$9, sort=$10, source='manual' WHERE id=$1 AND house_id=$2`,
+            [r.id, houseId, r.name, r.kind, r.floor, r.x, r.z, r.w, r.d, sort++]);
+          idMap.set(r.id, r.id);
+        } else {
+          const row = (await tq(`INSERT INTO rooms(house_id, name, kind, floor, x, z, w, d, sort, source) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'manual') RETURNING id`,
+            [houseId, r.name, r.kind, r.floor, r.x, r.z, r.w, r.d, sort++])).rows[0];
+          idMap.set(r.id, row.id);
+        }
+      }
+      await tq('DELETE FROM house_furniture WHERE house_id=$1', [houseId]);
+      let fi = 0;
+      for (const f of d.furniture) {
+        await tq('INSERT INTO house_furniture(house_id, floor, kind, x, z, rot, color, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+          [houseId, f.floor, f.kind, f.x, f.z, f.rot, f.color ?? null, fi++]);
+      }
+      for (const dv of d.devices) {
+        await tq('UPDATE smart_devices SET pos_x=$3, pos_z=$4, room_id=$5 WHERE id=$1 AND house_id=$2',
+          [dv.id, houseId, dv.x, dv.z, dv.room_id ? idMap.get(dv.room_id) ?? null : null]);
+      }
+      return { rooms: idMap.size, furniture: fi };
+    }),
+  };
+
+  return { residentUsers, otps, rooms, smartDevices, smartCommands, scenes, household, consents, activations, layout };
 }

@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import gsap from 'gsap';
 import type { Device, Room } from '@/types';
 import type { FloorView } from '@/stores/house';
+import { buildPiece, type FurnitureItem } from './furniture';
 
 export const FLOOR_H = 3.0;
 const WALL_H = 2.8;
@@ -128,8 +129,11 @@ export class Dollhouse {
     return this.add(parent, g, mat(color, extra), x, y + h / 2, z, roomId);
   }
 
-  setData(rooms: Room[], devices: Device[], footprint: { w: number; d: number }) {
+  /** furniture: รายการที่ลูกบ้านจัดเอง · null = วางเฟอร์นิเจอร์ให้อัตโนมัติตามประเภทห้อง */
+  private autoFurniture = true;
+  setData(rooms: Room[], devices: Device[], footprint: { w: number; d: number }, furniture: FurnitureItem[] | null = null) {
     this.clearHouse();
+    this.autoFurniture = !furniture;
     const W = footprint.w || 10;
     const D = footprint.d || 8;
     this.center.set(W / 2, 1.6, D / 2);
@@ -146,6 +150,7 @@ export class Dollhouse {
       for (const r of list) this.buildRoom(g, r);
       this.buildWalls(g, f, list, W, D, f === 1);
     }
+    if (furniture) this.placeFurniture(furniture, rooms);
     this.buildRoof(W, D, Math.max(...floors, 1));
     this.buildDeviceProps(devices, rooms);
     this.applyFloorView(this.floorView, false);
@@ -200,7 +205,21 @@ export class Dollhouse {
     g.add(edges);
     this.roomEdges.set(r.id, edges);
 
-    this.buildFurniture(g, r);
+    if (this.autoFurniture) this.buildFurniture(g, r);
+  }
+
+  /** เฟอร์นิเจอร์ที่จัดเอง: ตำแหน่งเมตร + หมุน · แตะชิ้นไหนก็เลือกห้องที่ชิ้นนั้นอยู่ */
+  private placeFurniture(items: FurnitureItem[], rooms: Room[]) {
+    for (const it of items) {
+      const g = this.floorGroups.get(it.floor) || this.floorGroups.get(1);
+      if (!g) continue;
+      const piece = buildPiece(it.kind, it.color, !this.mobile);
+      piece.position.set(it.x, 0, it.z);
+      piece.rotation.y = -(it.rot || 0) * Math.PI / 180;
+      const room = rooms.find((r) => r.floor === it.floor && it.x >= r.x && it.x <= r.x + r.w && it.z >= r.z && it.z <= r.z + r.d);
+      if (room) piece.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.userData.roomId = room.id; this.pickables.push(o); } });
+      g.add(piece);
+    }
   }
 
   /** เฟอร์นิเจอร์แบบ low-poly ตามชนิดห้อง (ตำแหน่งเป็นสัดส่วนของห้อง) */

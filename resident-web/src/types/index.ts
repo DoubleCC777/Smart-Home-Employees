@@ -172,6 +172,7 @@ export interface Dashboard {
     role: Role;
   };
   footprint: { w: number; d: number; floors: number };
+  layout?: { footprint: { w: number; d: number }; floors: number; furniture: import('@/components/dollhouse/furniture').FurnitureItem[] | null } | null;
   stats: {
     rooms: number;
     devices: number;

@@ -2,7 +2,7 @@
 const limit = (max, minutes = 1) => ({ config: { rateLimit: { max, timeWindow: `${minutes} minute` } } });
 
 export function registerResidentRoutes(app, { services }) {
-  const { residentAuth, resident, auth, consent, residentControl, household } = services;
+  const { residentAuth, resident, auth, consent, residentControl, household, layout } = services;
   const meta = (req) => ({ ip: req.ip, userAgent: req.headers['user-agent'] });
   const a = { preHandler: app.authenticate };
 
@@ -49,6 +49,11 @@ export function registerResidentRoutes(app, { services }) {
   app.get('/resident/scenes', a, (req) => residentControl.scenes(req.user, req.query));
   app.put('/resident/scenes/:key', { ...a, ...limit(30) }, (req) => residentControl.saveScene(req.user, req.params.key, req.query, req.body));
   app.post('/resident/scenes/:key/run', { ...a, ...limit(20) }, (req) => residentControl.runScene(req.user, req.params.key, req.query));
+
+  // ---- จัดบ้านของฉัน (เจ้าของบ้านแก้ได้ · สมาชิกดูได้)
+  app.get('/resident/layout', a, (req) => layout.get(req.user, req.query));
+  app.get('/resident/layout/templates/:key', a, (req) => layout.template(req.user, req.params.key, req.query));
+  app.put('/resident/layout', { ...a, ...limit(20), bodyLimit: 512 * 1024 }, (req) => layout.save(req.user, req.query, req.body));
 
   // ---- สมาชิกบ้าน: เจ้าของบ้านเพิ่มคนด้วยชื่อ + เบอร์โทร
   app.post('/resident/members', { ...a, ...limit(10) }, (req) => household.addMember(req.user, req.query, req.body));

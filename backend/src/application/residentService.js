@@ -98,7 +98,9 @@ export function createResidentService({ rooms, smartDevices, projects, devices, 
     floors: Math.max(1, ...roomList.map((r) => r.floor)),
   });
 
+  let layoutSvc = null;
   return {
+    attachLayout(svc) { layoutSvc = svc; },
     presentDevice: (d) => presentDevice(d),
     ensureHouse,
 
@@ -126,6 +128,7 @@ export function createResidentService({ rooms, smartDevices, projects, devices, 
           lat: h.project_lat ?? null, lng: h.project_lng ?? null, role,
         },
         footprint: footprintOf(roomList),
+        layout: layoutSvc ? await layoutSvc.forDashboard(houseId) : null,
         stats: {
           rooms: roomList.length,
           devices: smart.length,

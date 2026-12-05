@@ -6,6 +6,7 @@ export const NAV: NavItem[] = [
   { to: '/devices', name: 'devices', label: 'อุปกรณ์', icon: 'mdi-lightbulb-group-outline' },
   { to: '/security', name: 'security', label: 'ความปลอดภัย', icon: 'mdi-cctv' },
   { to: '/automation', name: 'automation', label: 'อัตโนมัติ', icon: 'mdi-robot-happy-outline' },
+  { to: '/layout', name: 'layout', label: 'จัดบ้าน', icon: 'mdi-home-edit-outline' },
   { to: '/map', name: 'map', label: 'แผนที่', icon: 'mdi-map-marker-radius-outline' },
   { to: '/members', name: 'members', label: 'สมาชิก', icon: 'mdi-account-group-outline' },
   { to: '/notifications', name: 'notifications', label: 'แจ้งเตือน', icon: 'mdi-bell-outline' },

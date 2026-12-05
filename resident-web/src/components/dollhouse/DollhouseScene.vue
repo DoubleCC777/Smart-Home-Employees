@@ -4,6 +4,7 @@ import { Dollhouse } from './scene';
 import { deviceIcon } from '@/utils/format';
 import type { Device, Room } from '@/types';
 import type { FloorView } from '@/stores/house';
+import type { FurnitureItem } from './furniture';
 
 const props = defineProps<{
   rooms: Room[];
@@ -13,6 +14,8 @@ const props = defineProps<{
   roof: boolean;
   selectedRoomId: string;
   selectedDeviceId: string;
+  furniture?: FurnitureItem[] | null;
+  showMarkers?: boolean;
 }>();
 const emit = defineEmits<{ 'select-room': [id: string | null]; 'select-device': [id: string] }>();
 
@@ -40,7 +43,7 @@ onMounted(async () => {
     failed.value = true; // เครื่องที่ไม่รองรับ WebGL
     return;
   }
-  house.setData(props.rooms, props.devices, props.footprint);
+  house.setData(props.rooms, props.devices, props.footprint, props.furniture ?? null);
   house.setRoof(props.roof);
   house.setFloor(props.floor);
   await nextTick();
@@ -49,9 +52,9 @@ onMounted(async () => {
 
 // สถานะอุปกรณ์เปลี่ยน (สั่งงาน/เรียลไทม์) → วาดใหม่ให้ไฟ/สถานะในบ้าน 3D ตรงกับของจริง
 const deviceSig = () => props.devices.map((d) => `${d.id}:${d.active ? 1 : 0}:${d.online ? 1 : 0}:${JSON.stringify(d.state)}`).join('|');
-watch(() => [props.rooms, props.devices, props.footprint, deviceSig()], async () => {
+watch(() => [props.rooms, props.devices, props.footprint, deviceSig(), JSON.stringify(props.furniture ?? null)], async () => {
   if (!house) return;
-  house.setData(props.rooms, props.devices, props.footprint);
+  house.setData(props.rooms, props.devices, props.footprint, props.furniture ?? null);
   house.setSelected(props.selectedRoomId || null, false);
   await nextTick();
   syncMarkers();
@@ -81,6 +84,7 @@ defineExpose({
     <transition name="fade">
       <div v-if="hoverName" class="hover-chip glass">{{ hoverName }}</div>
     </transition>
+    <template v-if="showMarkers !== false">
     <button
       v-for="d in devices"
       :key="d.id"
@@ -94,6 +98,7 @@ defineExpose({
       <v-icon size="16">{{ deviceIcon[d.kind] }}</v-icon>
       <span v-if="!d.online" class="dot" />
     </button>
+    </template>
   </div>
 </template>
 

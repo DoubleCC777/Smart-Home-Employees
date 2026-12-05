@@ -38,6 +38,7 @@ import { createResidentService } from './application/residentService.js';
 import { createConsentService } from './application/consentService.js';
 import { createResidentControlService } from './application/residentControlService.js';
 import { createResidentHouseholdService } from './application/residentHouseholdService.js';
+import { createResidentLayoutService } from './application/residentLayoutService.js';
 import { createRealtimeBus } from './interfaces/realtime/bus.js';
 import { seedInitialData } from './application/seed.js';
 
@@ -87,6 +88,8 @@ export async function compose(config) {
   const realtime = createRealtimeBus();
   services.residentControl = createResidentControlService({ ...residentRepos, access, audit, users, projects, events, bus: realtime, residentPresent: services.resident.presentDevice });
   services.household = createResidentHouseholdService({ household: residentRepos.household, memberships, billing, access, hasher, audit });
+  services.layout = createResidentLayoutService({ ...residentRepos, access, audit, bus: realtime, ensureHouse: services.resident.ensureHouse });
+  services.resident.attachLayout(services.layout);
   // ทุกเหตุการณ์ที่บันทึก (กล้อง geofence ระบบ) ส่งต่อให้เว็บลูกบ้านที่เปิดอยู่ทันที
   const dispatch = notifications.dispatch.bind(notifications);
   notifications.dispatch = async (ev, opts) => {

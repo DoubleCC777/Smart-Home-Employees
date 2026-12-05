@@ -84,3 +84,26 @@ const mock: typeof real = {
 };
 
 export const api = USE_MOCK ? mock : real;
+
+// ---- จัดบ้านของฉัน
+import type { FurnitureItem } from '@/components/dollhouse/furniture';
+import type { RoomKind } from '@/types';
+export interface LayoutRoom { id: string; name: string; kind: RoomKind; floor: number; x: number; z: number; w: number; d: number }
+export interface LayoutDevice { id: string; kind: string; name: string; room_id: string | null; x: number; y: number; z: number; camera: boolean }
+export interface HouseLayout {
+  footprint: { w: number; d: number };
+  floors: number;
+  customized: boolean;
+  rooms: LayoutRoom[];
+  furniture: FurnitureItem[] | null;
+  devices: LayoutDevice[];
+  editable: boolean;
+  templates: { key: string; name: string; desc: string; w: number; d: number; floors: number }[];
+}
+export const layoutApi = {
+  get: async (houseId: string) => (await http.get<HouseLayout>('/resident/layout', { params: { house_id: houseId } })).data,
+  template: async (houseId: string, key: string) =>
+    (await http.get<Pick<HouseLayout, 'footprint' | 'floors' | 'rooms'> & { furniture: FurnitureItem[] }>(`/resident/layout/templates/${key}`, { params: { house_id: houseId } })).data,
+  save: async (houseId: string, body: { footprint: { w: number; d: number }; floors: number; rooms: LayoutRoom[]; furniture: FurnitureItem[]; devices: { id: string; x: number; z: number; room_id: string | null }[] }) =>
+    (await http.put<{ ok: boolean; layout: HouseLayout }>('/resident/layout', body, { params: { house_id: houseId } })).data,
+};
