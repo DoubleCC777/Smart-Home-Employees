@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { currentPosition } from '@/utils/native';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -68,17 +69,12 @@ async function load() {
 }
 watch(radius, () => draw());
 
-function locate(): Promise<GeolocationPosition> {
-  return new Promise((res, rej) => {
-    if (!navigator.geolocation) { rej(new Error('อุปกรณ์นี้ไม่รองรับการหาตำแหน่ง')); return; }
-    navigator.geolocation.getCurrentPosition(res, () => rej(new Error('เข้าถึงตำแหน่งไม่ได้ — อนุญาตตำแหน่งในเบราว์เซอร์ก่อน')), { enableHighAccuracy: true, timeout: 15000 });
-  });
-}
+const locate = () => currentPosition();
 async function useHere() {
   locating.value = true; error.value = '';
   try {
     const p = await locate();
-    lat.value = p.coords.latitude; lng.value = p.coords.longitude; dirty.value = true; draw(true);
+    lat.value = p.lat; lng.value = p.lng; dirty.value = true; draw(true);
   } catch (e) { error.value = (e as Error).message; } finally { locating.value = false; }
 }
 async function save() {
@@ -93,9 +89,9 @@ async function sendMine() {
   locating.value = true; msg.value = ''; error.value = '';
   try {
     const p = await locate();
-    const r = await api.reportPresence(house.currentId, p.coords.latitude, p.coords.longitude);
+    const r = await api.reportPresence(house.currentId, p.lat, p.lng);
     if (map) {
-      const c = L.latLng(p.coords.latitude, p.coords.longitude);
+      const c = L.latLng(p.lat, p.lng);
       if (!meDot) meDot = L.circleMarker(c, { radius: 8, color: '#fff', weight: 2, fillColor: '#8dd8e8', fillOpacity: 1 }).addTo(map).bindTooltip('ตำแหน่งของฉัน');
       else meDot.setLatLng(c);
     }

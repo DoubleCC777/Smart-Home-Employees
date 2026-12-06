@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { isNative, nativeCall } from '@/utils/native';
 
 /** ธีมสว่าง/มืด — จำไว้ในเครื่อง · ค่าเริ่มต้นตามสเปก (มืด) */
 export type ThemeMode = 'dark' | 'light';
@@ -17,6 +18,8 @@ export const useThemeStore = defineStore('theme', {
       document.documentElement.dataset.theme = this.mode;
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', this.mode === 'light' ? '#f4e6da' : '#24170f');
       if (vuetifyTheme) vuetifyTheme.global.name.value = this.mode === 'light' ? 'residentLight' : 'resident';
+      // แอปมือถือ: ให้แถบสถานะ/แถบนำทางของมือถือเปลี่ยนสีตามธีม
+      if (isNative()) nativeCall('theme', { light: this.mode === 'light' }, 10_000).catch(() => { /* แอปรุ่นเก่า */ });
     },
     toggle(vuetifyTheme?: { global: { name: { value: string } } }) {
       this.mode = this.mode === 'light' ? 'dark' : 'light';

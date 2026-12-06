@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import '../api.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
 
-/// สแกน QR เชิญเข้าบ้าน (รูปแบบ smarthome://join?t=โทเคน หรือลิงก์ที่มี ?t=)
+/// สแกน QR ด้วยกล้อง แล้วส่งข้อความใน QR กลับให้หน้าเว็บ (เช่น คำเชิญ, รหัสกล่องฮับ)
 class ScanScreen extends StatefulWidget {
-  const ScanScreen();
+  final String title;
+  const ScanScreen({super.key, this.title = 'สแกน QR'});
   @override
   State<ScanScreen> createState() => _ScanScreenState();
 }
@@ -13,51 +14,54 @@ class ScanScreen extends StatefulWidget {
 class _ScanScreenState extends State<ScanScreen> {
   final controller = MobileScannerController(formats: [BarcodeFormat.qrCode]);
   final manual = TextEditingController();
-  bool busy = false;
+  bool done = false;
 
-  String? tokenOf(String raw) {
-    final m = RegExp(r'[?&]t=([^&\s]+)').firstMatch(raw);
-    if (m != null) return Uri.decodeComponent(m.group(1)!);
-    final t = raw.trim();
-    return t.length > 16 && !t.contains(' ') ? t : null;
-  }
-
-  Future<void> redeem(String raw) async {
-    if (busy) return;
-    final t = tokenOf(raw);
-    if (t == null) { snack(context, 'QR นี้ไม่ใช่รหัสเชิญเข้าบ้าน', error: true); return; }
-    setState(() => busy = true);
-    try {
-      final r = await Api.post('/invitations/redeem', {'token': t});
-      if (!mounted) return;
-      snack(context, r['status'] == 'active' ? 'เข้าบ้านสำเร็จ' : 'ส่งคำขอแล้ว รอเจ้าของบ้านอนุมัติ');
-      Navigator.of(context).pop(true);
-    } catch (e) {
-      if (mounted) { snack(context, '$e', error: true); setState(() => busy = false); }
-    }
+  void finish(String? v) {
+    final t = v?.trim() ?? '';
+    if (done || t.isEmpty) return;
+    done = true;
+    Navigator.of(context).pop(t);
   }
 
   @override
-  void dispose() { controller.dispose(); super.dispose(); }
+  void dispose() {
+    controller.dispose();
+    manual.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('สแกน QR เข้าบ้าน')),
+        appBar: AppBar(title: Text(widget.title)),
         body: Column(children: [
           Expanded(
-            child: MobileScanner(
-              controller: controller,
-              onDetect: (cap) { final v = cap.barcodes.firstOrNull?.rawValue; if (v != null) redeem(v); },
-              errorBuilder: (c, e, _) => const Empty('เปิดกล้องไม่ได้ อนุญาตการใช้กล้อง หรือวางรหัสเชิญด้านล่าง'),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(children: [
-              Expanded(child: TextField(controller: manual, decoration: const InputDecoration(labelText: 'หรือวางลิงก์/รหัสเชิญ', border: OutlineInputBorder()))),
-              const SizedBox(width: 8),
-              FilledButton(onPressed: busy ? null : () => redeem(manual.text), child: const Text('ตกลง')),
+            child: Stack(fit: StackFit.expand, children: [
+              MobileScanner(
+                controller: controller,
+                onDetect: (cap) => finish(cap.barcodes.isEmpty ? null : cap.barcodes.first.rawValue),
+                errorBuilder: (c, e, _) => const Empty('เปิดกล้องไม่ได้ — อนุญาตให้แอปใช้กล้อง หรือพิมพ์ข้อความด้านล่าง'),
+              ),
+              IgnorePointer(
+                child: Center(
+                  child: Container(
+                    width: 240,
+                    height: 240,
+                    decoration: BoxDecoration(border: Border.all(color: AppColors.brand, width: 3), borderRadius: BorderRadius.circular(28)),
+                  ),
+                ),
+              ),
             ]),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                Expanded(child: TextField(controller: manual, decoration: const InputDecoration(labelText: 'หรือพิมพ์/วางข้อความ'))),
+                const SizedBox(width: 8),
+                FilledButton(onPressed: () => finish(manual.text), child: const Text('ตกลง')),
+              ]),
+            ),
           ),
         ]),
       );

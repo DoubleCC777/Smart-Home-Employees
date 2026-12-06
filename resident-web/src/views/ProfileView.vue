@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isNative, saveFile } from '@/utils/native';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import PinPad from '@/components/auth/PinPad.vue';
@@ -78,11 +79,8 @@ async function downloadMine() {
   rightsBusy.value = 'export'; rightsMsg.value = '';
   try {
     const blob = await privacyApi.exportMine();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `ข้อมูลของฉัน-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    rightsMsg.value = 'ดาวน์โหลดสำเนาข้อมูลแล้ว';
+    await saveFile(blob, `ข้อมูลของฉัน-${new Date().toISOString().slice(0, 10)}.json`);
+    rightsMsg.value = isNative() ? 'เลือกที่เก็บไฟล์จากเมนูแชร์ของมือถือ' : 'ดาวน์โหลดสำเนาข้อมูลแล้ว';
   } catch (e) { rightsMsg.value = (e as Error).message; } finally { rightsBusy.value = ''; }
 }
 async function requestDelete() {

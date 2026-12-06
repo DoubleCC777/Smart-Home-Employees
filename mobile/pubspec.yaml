@@ -1,16 +1,24 @@
 name: smarthome_app
-description: Smart Home 3 in 1 - แอปมือถือสำหรับเจ้าของบ้านและลูกบ้าน
+description: Smart Home 3 in 1 - แอปมือถือสำหรับลูกบ้าน (เปิดเว็บลูกบ้านทุกหน้า + ความสามารถของมือถือ)
 publish_to: none
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
-  sdk: ">=3.3.0 <4.0.0"
+  sdk: ">=3.6.0 <4.0.0"
+  flutter: ">=3.27.0"
 
 dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.2
   shared_preferences: ^2.3.2
+  webview_flutter: ^4.10.0
+  webview_flutter_android: ^4.3.0
+  url_launcher: ^6.3.1
+  share_plus: ^10.1.4
+  path_provider: ^2.1.5
+  printing: ^5.13.4
+  local_auth: ^2.3.0
   mobile_scanner: ^5.2.3
   geolocator: ^13.0.1
   flutter_blue_plus: ^1.35.0
@@ -19,6 +27,16 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
 
 flutter:
   uses-material-design: true
+
+# ไอคอนแอป: dart run flutter_launcher_icons (setup_android.ps1 รันให้)
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon_full.png
+  adaptive_icon_background: assets/icon_bg.png
+  adaptive_icon_foreground: assets/icon_fg.png
+  remove_alpha_ios: true

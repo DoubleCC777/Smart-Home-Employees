@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue';
 import QRCode from 'qrcode';
+import { copyText, openExternal, shareText } from '@/utils/native';
 
 // ลิงก์เชิญเข้าใช้งาน + QR — เปิดแล้วเบอร์จะถูกกรอกไว้ให้ (ยังต้องยืนยันตัวตนกับนิติบุคคลและตั้ง PIN เหมือนเดิม)
 // ลิงก์ไม่มีข้อมูลลับ: ใครได้ไปก็เข้าบ้านไม่ได้ถ้าไม่ใช่เจ้าของเบอร์นั้น
@@ -10,10 +11,10 @@ const copied = ref(false);
 const link = () => `${location.origin}${import.meta.env.BASE_URL}login?phone=${props.phone.replace(/\D/g, '')}&invite=1`;
 const text = () => `สวัสดีคุณ${props.name} — เชิญเข้าใช้ Smart Home${props.houseLabel ? ` บ้าน ${props.houseLabel}` : ''}\nเปิดลิงก์นี้แล้วเข้าสู่ระบบด้วยเบอร์ของคุณ: ${link()}`;
 async function render() { qr.value = await QRCode.toDataURL(link(), { margin: 1, width: 220, color: { dark: '#2b1a12', light: '#ffffff' } }); }
-async function copy() { try { await navigator.clipboard.writeText(link()); copied.value = true; setTimeout(() => (copied.value = false), 1800); } catch { /* ไม่อนุญาต */ } }
+async function copy() { if (await copyText(link())) { copied.value = true; setTimeout(() => (copied.value = false), 1800); } }
 async function share() {
-  if (navigator.share) { try { await navigator.share({ title: 'เชิญเข้าใช้ Smart Home', text: text() }); return; } catch { /* ยกเลิก */ } }
-  window.open(`https://line.me/R/msg/text/?${encodeURIComponent(text())}`, '_blank', 'noopener');
+  if (await shareText('เชิญเข้าใช้ Smart Home', text())) return;
+  openExternal(`https://line.me/R/msg/text/?${encodeURIComponent(text())}`);
 }
 watch(() => props.phone, render);
 onMounted(render);

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useHouseStore } from '@/stores/house';
+import { isNative, nativeCall } from '@/utils/native';
 import { billingApi, type Invoice, type InvoiceDetail, type Subscription } from '@/services/features.service';
 
 // บิลและแพ็กเกจของบ้าน — ข้อมูลจริงจากระบบ (นิติบุคคล/บริษัทเป็นผู้ออกบิล) · เจ้าของบ้านเห็น สมาชิกอื่นไม่เห็น
@@ -43,7 +44,33 @@ async function open(i: Invoice) {
   detailBusy.value = i.id;
   try { detail.value = await billingApi.invoice(i.id); } catch (e) { error.value = (e as Error).message; } finally { detailBusy.value = ''; }
 }
-function print() { window.print(); }
+// พิมพ์/บันทึก PDF — เบราว์เซอร์ใช้ window.print · แอปมือถือส่งใบแจ้งหนี้แบบ HTML ให้ระบบพิมพ์ของมือถือ (มี "บันทึกเป็น PDF")
+const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+function invoiceHtml(d: InvoiceDetail) {
+  const st = STATUS[d.status]?.[0] || d.status;
+  const pay = d.status === 'paid'
+    ? `<p class="ok">ชำระแล้วเมื่อ ${esc(dateText(d.paid_at))}${d.pay_method ? ` · ${esc(PAY[d.pay_method] || d.pay_method)}` : ''}</p>`
+    : d.status !== 'void' ? `<p><b>วิธีชำระ</b><br>${esc(d.company?.bank)}<br><span class="m">โอนแล้วแจ้งสลิปกับนิติบุคคล${d.company?.phone ? ` โทร ${esc(d.company.phone)}` : ''}</span></p>` : '';
+  return `<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><style>
+body{font-family:'Noto Sans Thai',sans-serif;color:#2b1a12;margin:32px;font-size:14px}
+h1{font-size:22px;margin:0}.m{color:#7a6658;font-size:12px}.top{display:flex;justify-content:space-between;align-items:flex-start}
+.pill{border:1px solid #c9b6a8;border-radius:99px;padding:4px 12px;font-size:12px}.two{display:flex;gap:24px;margin:24px 0}.two>div{flex:1}
+table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:10px 0;border-bottom:1px solid #eadbd0}td:last-child{text-align:right}
+tr.t td{font-weight:800;font-size:17px;border-bottom:0}.ok{color:#1d7a46;font-weight:700}</style></head><body>
+<div class="top"><div><div class="m">ใบแจ้งหนี้</div><h1>${esc(d.no)}</h1></div><span class="pill">${esc(st)}</span></div>
+<div class="two"><div><div class="m">จาก</div><b>${esc(d.company?.name)}</b><div class="m">${esc(d.company?.address)}</div>${d.company?.taxId ? `<div class="m">เลขผู้เสียภาษี ${esc(d.company.taxId)}</div>` : ''}</div>
+<div><div class="m">ถึง</div><b>${esc(d.owner?.name || 'เจ้าของบ้าน')}</b><div class="m">${esc(d.project)} · บ้าน ${esc(d.unit_no)}${d.house_no ? ` (${esc(d.house_no)})` : ''}</div></div></div>
+<table><tr><td>${esc(d.package_name)} · ${esc(periodText(d.period))}</td><td>${esc(baht(d.amount))}</td></tr>
+<tr class="m"><td>ภาษีมูลค่าเพิ่ม</td><td>${esc(baht(d.vat))}</td></tr><tr class="t"><td>รวมทั้งสิ้น</td><td>${esc(baht(d.total))}</td></tr></table>
+<p class="m">ครบกำหนดชำระ ${esc(dateText(d.due_date))}</p>${pay}</body></html>`;
+}
+async function print() {
+  if (isNative() && detail.value) {
+    try { await nativeCall('printHtml', { html: invoiceHtml(detail.value), name: `ใบแจ้งหนี้-${detail.value.no}` }); } catch (e) { error.value = (e as Error).message; }
+    return;
+  }
+  window.print();
+}
 watch(() => [house.currentId, isOwner.value], load);
 onMounted(load);
 </script>

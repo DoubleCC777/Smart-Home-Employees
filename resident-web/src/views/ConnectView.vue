@@ -8,6 +8,8 @@ import {
 import { kindInfo } from '@/utils/deviceTypes';
 import { guides, type Guide, type GuideAction } from '@/utils/connectGuides';
 import { timeAgo } from '@/utils/format';
+import { copyText, isNative, nativeCall, scanQr } from '@/utils/native';
+import { tokenStore } from '@/services/api';
 
 /**
  * เชื่อมต่ออุปกรณ์สมาร์ทโฮม — เพิ่มตัวเชื่อมได้เรื่อยๆ ต่อบ้าน
@@ -179,7 +181,25 @@ const topicHint = computed(() => {
   }
   return 'รหัสที่ระบบของคุณใช้เรียกอุปกรณ์นี้ (ส่งมาในช่อง "device")';
 });
-async function copy(t: string) { try { await navigator.clipboard.writeText(t); toast.value = 'คัดลอกแล้ว'; } catch { /* เบราว์เซอร์ไม่อนุญาต */ } }
+async function copy(t: string) { if (await copyText(t)) toast.value = 'คัดลอกแล้ว'; }
+
+// ---------- แอปมือถือ: ค้นหาใน WiFi/บลูทูธบ้าน และสแกน QR (เว็บทำเองไม่ได้)
+const inApp = isNative();
+async function nativeDiscover() {
+  try {
+    const r = await nativeCall<{ paired?: number } | null>('discover', { houseId: house.currentId, token: tokenStore.get() || '' });
+    if (r?.paired) { toast.value = 'จับคู่กล่องฮับแล้ว — กำลังรอกล่องค้นหาอุปกรณ์ในบ้าน'; await load(); }
+  } catch (e) { error.value = msg(e); }
+}
+async function scanHubCode() {
+  hubErr.value = '';
+  try {
+    const t = await scanQr('สแกน QR บนกล่องฮับ');
+    if (!t) return;
+    const m = t.toUpperCase().match(/([A-Z0-9]{3})-?([A-Z0-9]{3})(?![A-Z0-9])/);
+    if (m) hubCode.value = `${m[1]}-${m[2]}`; else hubErr.value = 'QR นี้ไม่มีรหัสจับคู่กล่องฮับ';
+  } catch (e) { hubErr.value = msg(e); }
+}
 </script>
 
 <template>
@@ -218,6 +238,16 @@ async function copy(t: string) { try { await navigator.clipboard.writeText(t); t
         </div>
       </div>
     </section>
+
+    <!-- แอปมือถือ: ค้นหาอุปกรณ์ในบ้าน -->
+    <button v-if="inApp && isOwner" class="glass native-find mb-5" @click="nativeDiscover">
+      <span class="app-ic" style="background: var(--grad)"><v-icon color="white" size="26">mdi-wifi-marker</v-icon></span>
+      <span class="grow text-left">
+        <span class="nm d-block">ค้นหาอุปกรณ์ในบ้านด้วยมือถือ</span>
+        <span class="muted text-body-2">หากล่องฮับ/Shelly/Tasmota/WLED ใน WiFi บ้าน และสแกนบลูทูธใกล้ตัว — จับคู่กล่องได้ในแตะเดียว</span>
+      </span>
+      <v-icon class="muted">mdi-chevron-right</v-icon>
+    </button>
 
     <!-- เพิ่มอุปกรณ์: เลือกตามแอปที่ใช้ -->
     <section v-if="isOwner">
@@ -274,6 +304,10 @@ async function copy(t: string) { try { await navigator.clipboard.writeText(t); t
         <p class="muted text-body-2">กรอกรหัส 6 ตัวที่ขึ้นบนหน้าจอกล่อง (หรือหน้าเว็บของกล่อง http://&lt;ที่อยู่กล่อง&gt;:8780)</p>
         <input :value="hubCode" class="code-in" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="7" placeholder="ABC-123" aria-label="รหัสจับคู่กล่องฮับ"
           @input="hubCode = fmtCode(($event.target as HTMLInputElement).value)" @keydown.enter="hubCode.length === 7 && claimHub()" />
+        <div v-if="inApp" class="d-flex flex-wrap ga-2 mt-3">
+          <v-btn size="small" variant="tonal" prepend-icon="mdi-qrcode-scan" @click="scanHubCode">สแกน QR</v-btn>
+          <v-btn size="small" variant="tonal" prepend-icon="mdi-wifi-marker" @click="hubDlg = false; nativeDiscover()">หากล่องใน WiFi อัตโนมัติ</v-btn>
+        </div>
         <v-text-field v-model="hubName" label="ชื่อกล่อง" maxlength="60" class="mt-3" />
         <div v-if="hubErr" class="err">{{ hubErr }}</div>
         <div class="d-flex justify-end ga-2 mt-2">
@@ -440,4 +474,6 @@ async function copy(t: string) { try { await navigator.clipboard.writeText(t); t
 .code-in:focus { outline: 2px solid rgba(var(--brand-rgb), 0.6); }
 @media (max-width: 600px) { .apps { grid-template-columns: 1fr 1fr; } .app { padding: 12px; } }
 @media (max-width: 600px) { .kv { grid-template-columns: 1fr auto; } .kv span { grid-column: 1 / -1; } .drow .sel { flex: 1; max-width: none; } }
+.native-find { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; border-radius: 20px; text-align: left; cursor: pointer; }
+.native-find:hover { border-color: rgba(var(--brand-rgb), .5); }
 </style>

@@ -1,20 +1,21 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:http/http.dart' as http;
-import '../api.dart';
+import '../config.dart';
 import '../widgets/common.dart';
 
 /// ค้นหาอุปกรณ์ในบ้านด้วยมือถือ (ต้องต่อ WiFi เดียวกับบ้าน)
 /// - WiFi: หากล่องฮับ (จับคู่ได้ในแตะเดียว — ไม่ต้องพิมพ์รหัส) และอุปกรณ์ Shelly / Tasmota / WLED
 /// - บลูทูธ: แสดงอุปกรณ์ใกล้ตัว และบอกว่าต้องเพิ่มผ่านแอปไหน (Smart Life, Mi Home ฯลฯ)
 /// เว็บไซต์มองไม่เห็น WiFi/บลูทูธในบ้าน แอปมือถือจึงเป็นตัวช่วยค้นหาและจับคู่
-class DiscoverTab extends StatefulWidget {
-  final String houseId;
-  const DiscoverTab(this.houseId);
+class DiscoverScreen extends StatefulWidget {
+  final String houseId, token;
+  const DiscoverScreen({super.key, required this.houseId, required this.token});
   @override
-  State<DiscoverTab> createState() => _DiscoverTabState();
+  State<DiscoverScreen> createState() => _DiscoverScreenState();
 }
 
 class LanThing {
@@ -29,8 +30,10 @@ class BleThing {
   BleThing(this.id, this.name, this.rssi, this.hint);
 }
 
-class _DiscoverTabState extends State<DiscoverTab> {
+class _DiscoverScreenState extends State<DiscoverScreen> {
   bool wifiBusy = false, bleBusy = false;
+  int paired = 0;
+  String? pairing;
   int scanned = 0, total = 0;
   final lan = <LanThing>[];
   final ble = <String, BleThing>{};
@@ -119,13 +122,30 @@ class _DiscoverTabState extends State<DiscoverTab> {
   }
 
   Future<void> pairHub(LanThing h) async {
+    setState(() => pairing = h.ip);
     try {
-      await Api.post('/resident/integrations/hub/claim?house_id=${widget.houseId}', {'code': h.hubCode, 'name': 'กล่องฮับในบ้าน'});
+      final uri = Uri.parse('${AppConfig.server}/api/resident/integrations/hub/claim').replace(queryParameters: {'house_id': widget.houseId});
+      final r = await http
+          .post(uri,
+              headers: {'content-type': 'application/json', 'authorization': 'Bearer ${widget.token}'},
+              body: jsonEncode({'code': (h.hubCode ?? '').replaceAll('-', ''), 'name': 'กล่องฮับในบ้าน'}))
+          .timeout(const Duration(seconds: 30));
+      if (r.statusCode >= 400) {
+        String msg = 'จับคู่ไม่สำเร็จ (${r.statusCode})';
+        try {
+          final d = jsonDecode(r.body);
+          if (d is Map && (d['error'] ?? d['message']) != null) msg = '${d['error'] ?? d['message']}';
+        } catch (_) {}
+        throw Exception(msg);
+      }
+      paired++;
       if (!mounted) return;
-      snack(context, 'จับคู่กล่องฮับแล้ว — กล่องจะค้นหาอุปกรณ์ใน WiFi บ้านให้เอง แล้วนำเข้าได้ในหน้า "เชื่อมต่ออุปกรณ์" บนเว็บ');
+      snack(context, 'จับคู่กล่องฮับแล้ว — กล่องจะค้นหาอุปกรณ์ใน WiFi บ้านให้เอง แล้วเลือกนำเข้าได้ในหน้า "เชื่อมต่ออุปกรณ์"');
       scanWifi();
     } catch (e) {
-      if (mounted) snack(context, '$e', error: true);
+      if (mounted) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);
+    } finally {
+      if (mounted) setState(() => pairing = null);
     }
   }
 
@@ -185,9 +205,17 @@ class _DiscoverTabState extends State<DiscoverTab> {
   Widget build(BuildContext context) {
     final sortedBle = ble.values.toList()..sort((a, b) => b.rssi.compareTo(a.rssi));
     final hasHub = lan.any((x) => x.kind == 'hub');
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('ค้นหาอุปกรณ์ในบ้าน', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 4),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(paired);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('ค้นหาอุปกรณ์ในบ้าน'),
+          leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).pop(paired)),
+        ),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
       const Text('ต่อมือถือเข้ากับ WiFi บ้านก่อน แอปจะหากล่องฮับและอุปกรณ์ให้ — จับคู่กล่องได้ในแตะเดียว', style: TextStyle(color: Colors.white60)),
       const SizedBox(height: 14),
       Card(
@@ -207,12 +235,14 @@ class _DiscoverTabState extends State<DiscoverTab> {
                 leading: Icon(_icon(t.kind)),
                 title: Text(t.name),
                 subtitle: Text('${t.detail} · ${t.ip}'),
-                trailing: t.hubCode != null ? FilledButton(onPressed: () => pairHub(t), child: const Text('จับคู่')) : null,
+                trailing: t.hubCode != null
+                    ? FilledButton(onPressed: pairing != null ? null : () => pairHub(t), child: Text(pairing == t.ip ? 'กำลังจับคู่' : 'จับคู่'))
+                    : null,
               ),
             if (lan.isNotEmpty && !hasHub)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
-                child: Text('พบอุปกรณ์แต่ยังไม่มีกล่องฮับ — ต้องมีกล่องฮับในบ้านเพื่อสั่งงานจากนอกบ้าน (ติดต่อนิติบุคคล หรือดูวิธีติดตั้งบน Raspberry Pi)', style: TextStyle(color: Colors.amberAccent, fontSize: 12)),
+                child: Text('พบอุปกรณ์แต่ยังไม่มีกล่องฮับ — ต้องมีกล่องฮับในบ้านเพื่อสั่งงานจากนอกบ้าน (ติดต่อนิติบุคคล หรือดูวิธีติดตั้งบน Raspberry Pi)', style: TextStyle(color: Colors.amber, fontSize: 12)),
               ),
           ]),
         ),
@@ -244,6 +274,8 @@ class _DiscoverTabState extends State<DiscoverTab> {
           ]),
         ),
       ),
-    ]);
+        ]),
+      ),
+    );
   }
 }

@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth';
 import { ApiError, USE_MOCK } from '@/services/api';
 import { consentService } from '@/services/consent.service';
 import { api } from '@/services/features.service';
+import { isNative, scanQr } from '@/utils/native';
 import type { ActivationRequest, ActivationState, ConsentChoice, Legal } from '@/types';
 
 // ขั้นตอน:
@@ -36,6 +37,20 @@ const cooldown = ref(0);
 const resetting = ref(route.query.forgot === '1');
 const recovery = ref<'approval' | 'otp'>('approval');
 let timer: number | undefined;
+
+// แอปมือถือ: สแกน QR คำเชิญ (ลิงก์ที่มี ?phone=) แล้วกรอกเบอร์ให้
+const inApp = isNative();
+async function scanInvite() {
+  error.value = '';
+  try {
+    const t = await scanQr('สแกน QR คำเชิญ');
+    if (!t) return;
+    let p = '';
+    try { p = new URL(t).searchParams.get('phone') || ''; } catch { p = t; }
+    p = p.replace(/\D/g, '');
+    if (/^0\d{8,9}$/.test(p)) onPhoneInput(p); else error.value = 'QR นี้ไม่ใช่คำเชิญเข้าใช้ Smart Home';
+  } catch (e) { error.value = (e as Error).message; }
+}
 
 // PDPA: ความยินยอมที่ผู้ใช้เลือก จะส่งไปพร้อมคำขอ/PIN และบันทึกที่หลังบ้านเมื่อยืนยันตัวตนสำเร็จ
 const legal = ref<Legal | null>(null);
@@ -326,6 +341,7 @@ onBeforeUnmount(() => { window.clearInterval(timer); stopPolling(); document.rem
             />
             <div class="err">{{ error }}</div>
             <v-btn type="submit" color="primary" size="x-large" block class="go" :loading="busy" :disabled="!phoneValid" append-icon="mdi-arrow-right">ถัดไป</v-btn>
+            <v-btn v-if="inApp" variant="text" block class="mt-2" prepend-icon="mdi-qrcode-scan" @click="scanInvite">สแกน QR คำเชิญ</v-btn>
             <p class="foot mt-5 text-center">
               ใช้ครั้งแรกหรือลืม PIN? ระบบจะส่งคำขอให้นิติบุคคลอนุมัติ
             </p>

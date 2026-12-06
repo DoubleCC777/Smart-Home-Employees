@@ -6,6 +6,7 @@ import { useTheme } from 'vuetify';
 import { api, channelsApi, type Channels } from '@/services/features.service';
 import { currentSubscription, disablePush, enablePush, isIos, isStandalone, pushSupported } from '@/utils/push';
 import type { NotifPrefs } from '@/types';
+import { appInfo, changeServer, copyText, isNative, setAppLock, type AppInfo } from '@/utils/native';
 
 // ตั้งค่าการแจ้งเตือนของฉันในบ้านนี้ (ใช้ API เดิมของระบบ — ตั้งแยกได้ทีละคน)
 const house = useHouseStore();
@@ -104,11 +105,23 @@ async function testSend() {
     chMsg.value = r.deliveries.map((d) => `${NAME[d.channel] || d.channel}: ${d.ok ? 'ส่งแล้ว' : d.error || 'ไม่สำเร็จ'}`).join(' · ') || 'ส่งในแอปแล้ว';
   } catch (e) { chErr.value = (e as Error).message; } finally { chBusy.value = ''; }
 }
-async function copyCode() { try { await navigator.clipboard.writeText(lineCode.value?.code || ''); chMsg.value = 'คัดลอกรหัสแล้ว'; } catch { /* ไม่อนุญาต */ } }
+async function copyCode() { if (await copyText(lineCode.value?.code || '')) chMsg.value = 'คัดลอกรหัสแล้ว'; }
 onBeforeUnmount(() => clearInterval(lineTimer));
 
+// ---------- แอปมือถือ: ล็อกด้วยลายนิ้วมือ/ใบหน้า · ที่อยู่เซิร์ฟเวอร์
+const inApp = isNative();
+const app = ref<AppInfo | null>(null);
+const appBusy = ref(false);
+const appErr = ref('');
+async function loadApp() { if (inApp) { try { app.value = await appInfo(); } catch (e) { appErr.value = (e as Error).message; } } }
+async function toggleLock(on: boolean | null) {
+  appBusy.value = true; appErr.value = '';
+  try { const r = await setAppLock(!!on); if (app.value) app.value.lock = r.lock; } catch (e) { appErr.value = (e as Error).message; } finally { appBusy.value = false; }
+}
+async function switchServer() { try { await changeServer(); } catch (e) { appErr.value = (e as Error).message; } }
+
 watch(() => house.currentId, load);
-onMounted(() => { load(); loadChannels(); });
+onMounted(() => { load(); loadChannels(); loadApp(); });
 </script>
 
 <template>
@@ -127,6 +140,27 @@ onMounted(() => { load(); loadChannels(); });
       </div>
     </div>
 
+    <!-- แอปมือถือ -->
+    <div v-if="inApp" class="glass pa-4 mb-3">
+      <div class="st"><v-icon>mdi-cellphone-cog</v-icon> แอปมือถือ</div>
+      <div class="row">
+        <span>
+          <v-icon size="18" class="mr-1">mdi-fingerprint</v-icon> ล็อกแอปด้วยลายนิ้วมือ/ใบหน้า
+          <div class="muted text-caption">{{ app && !app.lockAvailable ? 'มือถือนี้ยังไม่ได้ตั้งลายนิ้วมือ ใบหน้า หรือรหัสหน้าจอ' : 'ถามทุกครั้งที่เปิดแอปหรือกลับมาหลังพักไว้นาน' }}</div>
+        </span>
+        <v-switch :model-value="!!app?.lock" :disabled="!app?.lockAvailable" :loading="appBusy" color="primary" inset hide-details density="compact" aria-label="ล็อกแอปด้วยลายนิ้วมือ/ใบหน้า" @update:model-value="toggleLock" />
+      </div>
+      <div class="row">
+        <span class="min-w-0">
+          <v-icon size="18" class="mr-1">mdi-server-network</v-icon> เซิร์ฟเวอร์
+          <div class="muted text-caption text-truncate">{{ app?.server }}</div>
+        </span>
+        <v-btn size="small" variant="tonal" @click="switchServer">เปลี่ยน</v-btn>
+      </div>
+      <div class="muted text-caption mt-2" @click="app && copyText(`${app.platform} ${app.version}`)">แอปเวอร์ชัน {{ app?.version || '-' }} ({{ app?.platform === 'ios' ? 'iPhone' : 'Android' }})</div>
+      <div v-if="appErr" class="err text-body-2 mt-1">{{ appErr }}</div>
+    </div>
+
     <!-- เชื่อมช่องทางแจ้งเตือน -->
     <div class="glass pa-4 mb-3">
       <div class="st"><v-icon>mdi-cellphone-link</v-icon> รับแจ้งเตือนนอกแอป</div>
@@ -137,6 +171,7 @@ onMounted(() => { load(); loadChannels(); });
           <div class="muted text-body-2">
             <template v-if="!ch?.push.available">ผู้ดูแลระบบยังไม่ได้เปิดใช้</template>
             <template v-else-if="iosHint">iPhone: กด <v-icon size="14">mdi-export-variant</v-icon> แชร์ › "เพิ่มไปยังหน้าจอโฮม" แล้วเปิดจากไอคอนก่อน</template>
+            <template v-else-if="inApp && !pushSupported()">แอปมือถือรุ่นนี้ยังไม่รองรับ — ใช้ LINE ด้านล่างแทน</template>
             <template v-else-if="!pushSupported()">เบราว์เซอร์นี้ไม่รองรับ</template>
             <template v-else>{{ pushHere ? 'เปิดอยู่' : 'ปิดอยู่' }} · เครื่องที่รับแจ้งเตือน {{ ch.push.devices.length }} เครื่อง</template>
           </div>
