@@ -3,6 +3,7 @@ import { computed, watch } from 'vue';
 import { useDisplay } from 'vuetify';
 import AppSidebar from './AppSidebar.vue';
 import BottomNav from './BottomNav.vue';
+import { sidebarOpen } from './sidebarState';
 import AppHeader from './AppHeader.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useHouseStore } from '@/stores/house';
@@ -10,7 +11,7 @@ import { useNotificationsStore } from '@/stores/notifications';
 import { useDevicesStore } from '@/stores/devices';
 
 // โครงหน้าจอ: จอใหญ่ = เมนูซ้าย · มือถือ = เมนูล่าง
-const { mdAndUp } = useDisplay();
+const { mdAndUp, lgAndUp } = useDisplay();
 const auth = useAuthStore();
 const house = useHouseStore();
 const notes = useNotificationsStore();
@@ -35,7 +36,7 @@ watch(() => auth.loggedIn && !auth.locked, async (ready) => {
 </script>
 
 <template>
-  <div class="shell" :class="{ desktop: mdAndUp }">
+  <div class="shell" :class="{ desktop: mdAndUp, wide: mdAndUp && lgAndUp && sidebarOpen }">
     <AppSidebar v-if="mdAndUp" />
     <main class="main">
       <AppHeader class="mb-4" />
@@ -55,5 +56,8 @@ watch(() => auth.loggedIn && !auth.locked, async (ready) => {
 <style scoped>
 .shell { position: relative; z-index: 1; min-height: 100dvh; }
 .main { padding: 16px 14px calc(96px + var(--safe-bottom)); max-width: 1680px; margin: 0 auto; }
-.desktop .main { padding: 18px 24px 24px 116px; }
+.desktop .main { padding: 18px 24px 24px 116px; transition: padding 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* จอกว้าง: เมนูขยายแล้วดันเนื้อหา ไม่ทับ */
+.wide .main { padding-left: 272px; }
+@media (max-width: 1100px) { .desktop .main { padding-right: 16px; } }
 </style>
