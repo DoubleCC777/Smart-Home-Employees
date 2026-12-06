@@ -51,8 +51,8 @@ onMounted(() => {
   display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; border-radius: 16px; color: rgba(var(--text-rgb), 0.72);
   text-decoration: none; white-space: nowrap; position: relative; transition: background 0.2s, color 0.2s; background: transparent; border: 0; cursor: pointer; font: inherit;
 }
-.item:hover { background: rgba(var(--brand-rgb), 0.22); color: var(--text); }
-.item.active { background: linear-gradient(135deg, rgba(var(--brand2-rgb), 0.95), rgba(var(--brand-rgb), 0.95)); color: #141416; box-shadow: 0 8px 24px -8px rgba(var(--brand2-rgb), 0.9); }
+.item:hover { background: rgba(var(--text-rgb), 0.08); color: var(--text); }
+.item.active { background: var(--grad); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 24px -10px rgba(216, 67, 31, 0.85); }
 .item.active .label { font-weight: 700; }
 .ic { position: relative; display: grid; place-items: center; min-width: 24px; }
 .label { opacity: 0; transform: translateX(-8px); transition: opacity 0.25s, transform 0.25s; font-size: 15px; }

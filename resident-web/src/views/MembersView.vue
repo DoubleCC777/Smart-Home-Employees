@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth';
 import { api } from '@/services/features.service';
 import { initialOf } from '@/utils/format';
 import type { HouseMember } from '@/types';
+import InviteCard from '@/components/members/InviteCard.vue';
 
 // สมาชิกในบ้าน — เจ้าของบ้านเพิ่มคนด้วยชื่อ + เบอร์โทร · เปลี่ยนสิทธิ์ · นำออก
 // คนที่ถูกเพิ่ม: เปิดเว็บลูกบ้านด้วยเบอร์นั้น → ส่งคำขอเปิดใช้งาน → นิติบุคคลยืนยันตัวตน → ตั้ง PIN
@@ -46,6 +47,9 @@ async function add() {
   } catch (e) { formErr.value = (e as Error).message; } finally { saving.value = false; }
 }
 
+// ส่งลิงก์เชิญให้สมาชิกที่ยังไม่ได้เข้าใช้
+const inviteFor = ref<{ name: string; phone: string } | null>(null);
+
 // เปลี่ยนสิทธิ์ / นำออก
 const confirmRemove = ref<HouseMember | null>(null);
 async function setRole(m: HouseMember, r: 'member' | 'guest') {
@@ -83,6 +87,7 @@ async function remove() {
           <select class="sel" :value="m.role" :aria-label="`สิทธิ์ของ ${m.name}`" @change="setRole(m, ($event.target as HTMLSelectElement).value as 'member' | 'guest')">
             <option value="member">สมาชิก</option><option value="guest">ผู้เข้าชั่วคราว</option>
           </select>
+          <v-btn v-if="m.phone" icon="mdi-qrcode" variant="text" :aria-label="`ส่งลิงก์เชิญให้ ${m.name}`" title="ส่งลิงก์เชิญ" @click="inviteFor = { name: m.name, phone: m.phone }" />
           <v-btn icon="mdi-account-remove-outline" variant="text" color="error" :aria-label="`นำ ${m.name} ออก`" @click="confirmRemove = m" />
         </template>
       </div>
@@ -109,10 +114,19 @@ async function remove() {
           <div class="text-center">
             <v-icon size="44" color="success">mdi-account-check</v-icon>
             <div class="dh mt-2">เพิ่ม {{ added.name }} แล้ว</div>
-            <p class="muted">บอกให้เปิดเว็บลูกบ้าน แล้วเข้าสู่ระบบด้วยเบอร์ {{ added.phone }}<br />ระบบจะส่งคำขอให้นิติบุคคลยืนยันตัวตน แล้วจึงตั้ง PIN ได้</p>
-            <v-btn color="primary" block @click="dlg = false">เรียบร้อย</v-btn>
+            <p class="muted mb-3">เข้าสู่ระบบด้วยเบอร์ {{ added.phone }} · นิติบุคคลยืนยันตัวตนครั้งแรก แล้วจึงตั้ง PIN ได้</p>
+            <InviteCard :name="added.name" :phone="added.phone" :house-label="house.current?.unit_no" />
+            <v-btn variant="text" block class="mt-3" @click="dlg = false">เรียบร้อย</v-btn>
           </div>
         </template>
+      </div>
+    </v-dialog>
+
+    <v-dialog :model-value="!!inviteFor" max-width="400" @update:model-value="inviteFor = null">
+      <div v-if="inviteFor" class="glass glass-strong pa-5">
+        <div class="dh text-center">เชิญ {{ inviteFor.name }} เข้าใช้งาน</div>
+        <InviteCard :name="inviteFor.name" :phone="inviteFor.phone" :house-label="house.current?.unit_no" />
+        <v-btn variant="text" block class="mt-3" @click="inviteFor = null">ปิด</v-btn>
       </div>
     </v-dialog>
 
@@ -131,13 +145,14 @@ async function remove() {
 .h { font-size: 24px; margin: 0; }
 .list { padding: 6px; }
 .mem { display: flex; align-items: center; gap: 12px; padding: 10px; min-height: 64px; }
-.mem + .mem { border-top: 1px solid rgba(var(--brand2-rgb), 0.12); }
-.av { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; }
+.mem + .mem { border-top: 1px solid var(--glass-border); }
+.mem, .glass-strong > * { position: relative; z-index: 1; }
+.av { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--grad); color: #fff; }
 .grow { flex: 1; min-width: 0; }
 .nm { font-weight: 600; }
 .me { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: rgba(141, 216, 232, 0.2); color: var(--info-text); }
 .warn { color: var(--warn-text); }
-.sel { background: rgba(var(--panel-rgb), 0.6); color: var(--text); border: 1px solid rgba(var(--brand2-rgb), 0.35); border-radius: 10px; padding: 6px 8px; font: inherit; font-size: 13px; }
+.sel { background: var(--field); color: var(--text); border: 1px solid var(--field-border); border-radius: 10px; padding: 6px 8px; font: inherit; font-size: 13px; }
 .dh { font-size: 18px; font-weight: 700; margin-bottom: 12px; }
 .err { color: var(--bad-text); margin: 4px 0; }
 </style>

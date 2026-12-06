@@ -15,7 +15,7 @@ export const useThemeStore = defineStore('theme', {
     /** เรียกจาก main.ts / ปุ่มสลับ — ตั้ง data-theme ให้ CSS และชื่อธีมของ Vuetify */
     apply(vuetifyTheme?: { global: { name: { value: string } } }) {
       document.documentElement.dataset.theme = this.mode;
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', this.mode === 'light' ? '#fbf6f2' : '#0e0e10');
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', this.mode === 'light' ? '#f4e6da' : '#24170f');
       if (vuetifyTheme) vuetifyTheme.global.name.value = this.mode === 'light' ? 'residentLight' : 'resident';
     },
     toggle(vuetifyTheme?: { global: { name: { value: string } } }) {

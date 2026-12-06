@@ -98,7 +98,7 @@ async function doDelete() {
 .head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .title { font-size: 20px; font-weight: 700; line-height: 1.25; }
 .big-ic { width: 52px; height: 52px; flex: none; border-radius: 16px; display: grid; place-items: center; background: rgba(var(--brand-rgb), 0.3); }
-.big-ic.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; box-shadow: 0 0 20px rgba(var(--brand2-rgb), 0.6); }
+.big-ic.on { background: var(--grad); color: #fff; box-shadow: 0 0 20px rgba(var(--brand2-rgb), 0.6); }
 .status { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: rgba(127, 224, 176, 0.14); color: var(--ok-text); font-size: 13px; }
 .status.off { background: rgba(255, 122, 138, 0.14); color: var(--bad-text); }
 .big-state { font-size: 28px; font-weight: 700; margin: 16px 0 8px; }

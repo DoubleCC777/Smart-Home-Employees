@@ -26,7 +26,12 @@ export const FURNITURE = {
   washer: { name: 'เครื่องซักผ้า', w: 0.6, d: 0.6, cat: 'bathroom' },
   stairs: { name: 'บันได', w: 1.0, d: 2.8, cat: 'other' },
   car: { name: 'รถยนต์', w: 1.85, d: 4.5, cat: 'other' },
+  // ประตู/หน้าต่าง: วางทับแนวผนัง (หน้าเว็บดูดเข้าผนังที่ใกล้ที่สุดให้เอง)
+  door: { name: 'ประตู', w: 0.9, d: 0.2, cat: 'opening' },
+  glass_door: { name: 'ประตูกระจกบานเลื่อน', w: 1.8, d: 0.2, cat: 'opening' },
+  window: { name: 'หน้าต่าง', w: 1.2, d: 0.2, cat: 'opening' },
 };
+export const OPENINGS = ['door', 'glass_door', 'window'];
 export const FURNITURE_KINDS = Object.keys(FURNITURE);
 
 /** ขนาดหลังหมุน */

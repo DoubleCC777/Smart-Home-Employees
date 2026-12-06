@@ -403,7 +403,7 @@ async function copy(t: string) { try { await navigator.clipboard.writeText(t); t
 .card { padding: 16px; border-radius: 20px; }
 .pick { display: block; width: 100%; border: 1px solid var(--glass-border); color: var(--text); font: inherit; cursor: pointer; text-align: left; transition: transform 0.15s, border-color 0.15s; }
 .pick:hover { transform: translateY(-2px); border-color: rgba(var(--brand-rgb), 0.5); }
-.ic { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; background: rgba(var(--brand-rgb), 0.16); color: var(--brand); }
+.ic { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); color: var(--brand-2); }
 .nm { font-weight: 700; }
 .grow { flex: 1; }
 .min-w-0 { min-width: 0; }

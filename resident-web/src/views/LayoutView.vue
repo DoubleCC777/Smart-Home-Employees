@@ -6,7 +6,7 @@ import { useHouseStore } from '@/stores/house';
 import { useDevicesStore } from '@/stores/devices';
 import { layoutApi, type HouseLayout, type LayoutDevice, type LayoutRoom } from '@/services/features.service';
 import DollhouseScene from '@/components/dollhouse/DollhouseScene.vue';
-import { FURNITURE, FURNITURE_KINDS, furnishRoom, sizeOf, type FurnitureItem, type FurnitureKind } from '@/components/dollhouse/furniture';
+import { FURNITURE, FURNITURE_KINDS, furnishRoom, isOpening, sizeOf, type FurnitureItem, type FurnitureKind } from '@/components/dollhouse/furniture';
 import { deviceIcon, roomIcon } from '@/utils/format';
 import { kindInfo } from '@/utils/deviceTypes';
 import type { Device, Room, RoomKind } from '@/types';
@@ -141,6 +141,7 @@ function onMove(ev: PointerEvent) {
     invalid.value = roomBad(r) ? r.id : '';
   } else if (drag.kind === 'furn') {
     const f = draft.furniture[drag.i!]; const s = sizeOf(f.kind, f.rot);
+    if (isOpening(f.kind)) { snapToWall(f, o.x + dx, o.z + dz); return; }
     const out = f.kind === 'car' || f.kind === 'plant' ? 6 : 0;
     f.x = r2(Math.min(Math.max(snapTo(o.x + dx, 0.05), s.w / 2 - out), draft.footprint.w - s.w / 2 + out));
     f.z = r2(Math.min(Math.max(snapTo(o.z + dz, 0.05), s.d / 2 - out), draft.footprint.d - s.d / 2 + out));
@@ -215,6 +216,25 @@ const catalog = computed(() => {
   for (const k of FURNITURE_KINDS) m.set(FURNITURE[k].cat, [...(m.get(FURNITURE[k].cat) || []), k]);
   return [...m.entries()];
 });
+/** ประตู/หน้าต่าง: ดูดเข้าแนวผนังที่ใกล้ที่สุด (ขอบห้องในชั้นนั้น) แล้วหมุนตามแนวผนังให้เอง */
+function snapToWall(f: FurnitureItem, x: number, z: number) {
+  const half = FURNITURE[f.kind].w / 2;
+  let best: { d: number; x: number; z: number; rot: number } | null = null;
+  for (const r of draft.rooms.filter((q) => q.floor === f.floor)) {
+    const lines = [
+      { h: true, at: r.z, a: r.x, b: r.x + r.w }, { h: true, at: r.z + r.d, a: r.x, b: r.x + r.w },
+      { h: false, at: r.x, a: r.z, b: r.z + r.d }, { h: false, at: r.x + r.w, a: r.z, b: r.z + r.d },
+    ];
+    for (const l of lines) {
+      if (l.b - l.a < half * 2 + 0.1) continue; // ผนังสั้นกว่าบาน
+      const along = Math.min(Math.max(l.h ? x : z, l.a + half + 0.05), l.b - half - 0.05);
+      const dist = Math.hypot((l.h ? along : l.at) - x, (l.h ? l.at : along) - z);
+      if (!best || dist < best.d) best = { d: dist, x: l.h ? along : l.at, z: l.h ? l.at : along, rot: l.h ? 0 : 90 };
+    }
+  }
+  if (!best) return;
+  f.x = r2(snapTo(best.x, 0.05)); f.z = r2(snapTo(best.z, 0.05)); f.rot = best.rot;
+}
 function addFurniture(kind: FurnitureKind) {
   const before = snap();
   const room = selRoom.value?.floor === floor.value ? selRoom.value : floorRooms.value[0];
@@ -222,11 +242,13 @@ function addFurniture(kind: FurnitureKind) {
   const cx = room ? room.x + room.w / 2 : draft.footprint.w / 2;
   const cz = room ? room.z + room.d / 2 : draft.footprint.d / 2;
   draft.furniture.push({ kind, floor: floor.value, x: r2(Math.min(Math.max(cx, s.w / 2), draft.footprint.w - s.w / 2)), z: r2(Math.min(Math.max(cz, s.d / 2), draft.footprint.d - s.d / 2)), rot: 0 });
+  if (isOpening(kind)) snapToWall(draft.furniture[draft.furniture.length - 1], cx, room ? room.z : 0);
   sel.value = { t: 'furn', i: draft.furniture.length - 1 };
   palette.value = false;
   commit(before);
 }
 function rotate(f: FurnitureItem) {
+  if (isOpening(f.kind)) return; // หมุนตามผนังให้เอง
   const before = snap();
   f.rot = (f.rot + 90) % 360;
   const s = sizeOf(f.kind, f.rot);
@@ -434,7 +456,7 @@ const legendKinds = computed(() => [...new Set(draft.devices.map((d) => d.kind))
       <template v-else-if="selFurn && sel?.t === 'furn'">
         <div class="ph">{{ FURNITURE[selFurn.kind].name }} <span class="muted text-caption">{{ sizeOf(selFurn.kind, selFurn.rot).w }}×{{ sizeOf(selFurn.kind, selFurn.rot).d }} ม.</span></div>
         <div v-if="editable" class="pa">
-          <v-btn variant="tonal" size="small" prepend-icon="mdi-rotate-right" @click="rotate(selFurn)">หมุน 90°</v-btn>
+          <v-btn variant="tonal" size="small" prepend-icon="mdi-rotate-right" :disabled="isOpening(selFurn.kind)" @click="rotate(selFurn)">หมุน 90°</v-btn>
           <v-btn variant="tonal" size="small" prepend-icon="mdi-content-copy" @click="duplicate(selFurn)">ทำซ้ำ</v-btn>
           <v-btn variant="text" size="small" color="error" prepend-icon="mdi-delete-outline" @click="removeFurn(sel.i)">ลบ</v-btn>
         </div>
@@ -509,7 +531,7 @@ const legendKinds = computed(() => [...new Set(draft.devices.map((d) => d.kind))
 .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .floors { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
 .fl { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(var(--brand2-rgb), 0.35); background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.fl.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; font-weight: 700; border-color: transparent; }
+.fl.on { background: var(--grad); color: #fff; font-weight: 700; border-color: transparent; }
 .stage { display: grid; gap: 12px; }
 .stage.split { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
 .plan-card { padding: 10px; }

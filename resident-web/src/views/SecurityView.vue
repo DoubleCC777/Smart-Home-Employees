@@ -147,5 +147,5 @@ const detail = (e: SecurityEvent) => {
 .no { display: flex; gap: 6px; align-items: center; }
 .badge { position: absolute; top: 8px; left: 8px; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: rgba(127, 224, 176, 0.9); color: #10261b; font-weight: 600; }
 .badge.offline { background: rgba(255, 122, 138, 0.9); color: #2b0d12; }
-:deep(.chip-on) { background: linear-gradient(135deg, var(--brand-2), var(--brand)) !important; color: #141416 !important; }
+:deep(.chip-on) { background: var(--grad) !important; color: #fff !important; }
 </style>

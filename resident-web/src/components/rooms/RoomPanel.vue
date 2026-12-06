@@ -96,17 +96,17 @@ const floorsList = computed(() => house.floors.map((f) => ({ f, rooms: house.roo
 .panel { padding: 18px; }
 .head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .title { font-size: 20px; font-weight: 700; line-height: 1.25; }
-.ricon { width: 48px; height: 48px; flex: none; border-radius: 15px; display: grid; place-items: center; background: linear-gradient(135deg, rgba(var(--brand2-rgb), 0.9), rgba(var(--brand-rgb), 0.9)); color: #141416; }
+.ricon { width: 48px; height: 48px; flex: none; border-radius: 15px; display: grid; place-items: center; background: var(--grad); color: #fff; }
 .ricon.sm { width: 40px; height: 40px; border-radius: 12px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.tile { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; background: rgba(var(--brand-rgb), 0.14); border: 1px solid rgba(var(--brand2-rgb), 0.14); }
+.tile { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; background: rgba(var(--text-rgb), 0.06); border: 1px solid var(--glass-border); }
 .tile b { font-size: 17px; }
 .cap { font-size: 12px; }
 .section-title { margin: 18px 2px 8px; font-weight: 700; color: var(--secondary); font-size: 14px; }
 .empty { padding: 14px; text-align: center; }
 .note { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border-radius: 14px; font-size: 13px; background: rgba(255, 179, 107, 0.12); color: var(--warn-text); border: 1px dashed rgba(255, 179, 107, 0.5); }
 .room-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; background: transparent; border: 0; color: var(--text); text-align: left; font: inherit; cursor: pointer; transition: background 0.2s; min-height: 60px; }
-.room-row:hover { background: rgba(var(--brand-rgb), 0.18); }
+.room-row:hover { background: rgba(var(--text-rgb), 0.07); }
 .grow { flex: 1; min-width: 0; }
 .glow-dot { width: 9px; height: 9px; border-radius: 50%; background: #ffb36b; box-shadow: 0 0 10px #ffb36b; }
 .min-w-0 { min-width: 0; }

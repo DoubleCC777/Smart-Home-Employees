@@ -45,5 +45,5 @@ const selected = computed(() => house.devices.find((d) => d.id === open.value));
 .h { font-size: 24px; margin: 0 0 8px; }
 .group { padding: 10px; margin-bottom: 12px; }
 .gtitle { padding: 6px 10px; font-weight: 700; color: var(--secondary); }
-:deep(.chip-on) { background: linear-gradient(135deg, var(--brand-2), var(--brand)) !important; color: #141416 !important; }
+:deep(.chip-on) { background: var(--grad) !important; color: #fff !important; }
 </style>

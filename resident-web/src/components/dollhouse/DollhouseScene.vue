@@ -5,6 +5,7 @@ import { deviceIcon } from '@/utils/format';
 import type { Device, Room } from '@/types';
 import type { FloorView } from '@/stores/house';
 import type { FurnitureItem } from './furniture';
+import type { AvatarStyle } from './avatar';
 
 const props = defineProps<{
   rooms: Room[];
@@ -16,6 +17,7 @@ const props = defineProps<{
   selectedDeviceId: string;
   furniture?: FurnitureItem[] | null;
   showMarkers?: boolean;
+  avatar?: AvatarStyle | null;
 }>();
 const emit = defineEmits<{ 'select-room': [id: string | null]; 'select-device': [id: string] }>();
 
@@ -46,6 +48,7 @@ onMounted(async () => {
   house.setData(props.rooms, props.devices, props.footprint, props.furniture ?? null);
   house.setRoof(props.roof);
   house.setFloor(props.floor);
+  house.setAvatar(props.avatar ?? null);
   await nextTick();
   syncMarkers();
 });
@@ -61,6 +64,7 @@ watch(() => [props.rooms, props.devices, props.footprint, deviceSig(), JSON.stri
 });
 watch(() => props.floor, (f) => house?.setFloor(f));
 watch(() => props.roof, (r) => house?.setRoof(r));
+watch(() => JSON.stringify(props.avatar ?? null), () => house?.setAvatar(props.avatar ?? null));
 // รอให้ชั้นเลื่อนออกก่อนแล้วค่อยซูมเข้าห้อง
 watch(() => props.selectedRoomId, (id) => { window.setTimeout(() => house?.setSelected(id || null, !!id), 60); });
 
@@ -70,6 +74,8 @@ defineExpose({
   resetView: () => house?.resetView(),
   zoomIn: () => house?.zoom(0.8),
   zoomOut: () => house?.zoom(1.25),
+  walkToRoom: (id: string, interact = false, onArrive?: () => void) => house?.walkToRoom(id, interact, onArrive),
+  avatarInteract: () => house?.avatarInteract(),
 });
 </script>
 

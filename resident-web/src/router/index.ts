@@ -18,6 +18,7 @@ const router = createRouter({
     { path: '/energy', name: 'energy', component: () => import('@/views/EnergyView.vue'), meta: { title: 'พลังงาน' } },
     { path: '/layout', name: 'layout', component: () => import('@/views/LayoutView.vue'), meta: { title: 'จัดบ้านของฉัน' } },
     { path: '/connect', name: 'connect', component: () => import('@/views/ConnectView.vue'), meta: { title: 'เชื่อมต่ออุปกรณ์' } },
+    { path: '/billing', name: 'billing', component: () => import('@/views/BillingView.vue'), meta: { title: 'บิลและแพ็กเกจ' } },
     { path: '/map', name: 'map', component: () => import('@/views/MapView.vue'), meta: { title: 'แผนที่และพื้นที่บ้าน' } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

@@ -72,18 +72,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 .title { font-size: 22px; font-weight: 700; text-align: center; }
 .subtitle { margin-top: 4px; text-align: center; font-size: 14px; }
 .dots { display: flex; gap: 16px; margin: 26px 0 8px; }
-.dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(var(--brand2-rgb), 0.6); transition: all 0.15s; }
-.dot.on { background: var(--brand-2); border-color: var(--brand-2); box-shadow: 0 0 12px rgba(var(--brand2-rgb), 0.8); transform: scale(1.1); }
+.dot { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid rgba(var(--text-rgb), 0.45); transition: all 0.15s; }
+.dot.on { background: var(--grad); border-color: transparent; box-shadow: 0 0 14px rgba(var(--brand-rgb), 0.7); transform: scale(1.12); }
 .dot.err { border-color: #ff7a8a; background: #ff7a8a; }
 .err { min-height: 22px; color: var(--bad-text); font-size: 14px; text-align: center; margin-bottom: 10px; }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 22px; width: 100%; }
 .key {
   height: 68px; border-radius: 50%; aspect-ratio: 1; justify-self: center; font-size: 28px; font-weight: 500; color: var(--text);
-  background: rgba(var(--brand-rgb), 0.18); border: 1px solid rgba(var(--brand2-rgb), 0.25); cursor: pointer;
+  background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.16); cursor: pointer;
+  backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
   transition: background 0.15s, transform 0.1s; display: grid; place-items: center; font-family: inherit;
 }
-.key:active:not(:disabled) { transform: scale(0.94); background: rgba(var(--brand-rgb), 0.45); }
-.key:hover:not(:disabled) { background: rgba(var(--brand-rgb), 0.3); }
+.key:active:not(:disabled) { transform: scale(0.94); background: rgba(var(--brand-rgb), 0.55); }
+.key:hover:not(:disabled) { background: rgba(var(--brand-rgb), 0.28); border-color: rgba(var(--brand2-rgb), .5); }
+:global([data-theme='light']) .key { background: rgba(255, 255, 255, 0.6); border-color: rgba(160, 90, 50, 0.15); }
 .key.ghost { background: transparent; border-color: transparent; }
 .key:disabled { opacity: 0.55; cursor: default; }
 .forgot { font-size: 14px; color: var(--info-text); }

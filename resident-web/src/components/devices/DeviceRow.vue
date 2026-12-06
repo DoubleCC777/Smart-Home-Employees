@@ -38,9 +38,9 @@ defineEmits<{ click: [] }>();
 
 <style scoped>
 .row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; min-height: 62px; border-radius: 16px; background: transparent; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background 0.2s; }
-.row:hover { background: rgba(var(--brand-rgb), 0.18); }
+.row:hover { background: rgba(var(--text-rgb), 0.07); }
 .ic { width: 42px; height: 42px; flex: none; border-radius: 13px; display: grid; place-items: center; background: rgba(var(--brand-rgb), 0.2); }
-.ic.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; box-shadow: 0 0 16px rgba(var(--brand2-rgb), 0.5); }
+.ic.on { background: var(--grad); color: #fff; box-shadow: 0 0 16px rgba(var(--brand2-rgb), 0.5); }
 .ic.off { opacity: 0.5; }
 .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

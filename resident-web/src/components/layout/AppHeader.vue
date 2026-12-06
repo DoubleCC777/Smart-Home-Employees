@@ -64,7 +64,7 @@ const greet = computed(() => {
         <v-icon>mdi-bell-outline</v-icon>
         <span v-if="notes.unread" class="badge">{{ notes.unread > 9 ? '9+' : notes.unread }}</span>
       </router-link>
-      <v-btn v-if="canAdd" color="secondary" class="add d-none d-sm-flex" :icon="!mdAndUp" :prepend-icon="mdAndUp ? 'mdi-plus' : undefined" to="/connect">
+      <v-btn v-if="canAdd" color="primary" class="add d-none d-sm-flex" :icon="!mdAndUp" :prepend-icon="mdAndUp ? 'mdi-plus' : undefined" to="/connect">
         <v-icon v-if="!mdAndUp">mdi-plus</v-icon>
         <span v-else>เพิ่มอุปกรณ์</span>
       </v-btn>
@@ -78,7 +78,7 @@ const greet = computed(() => {
 .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .avatar {
   width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 20px; color: var(--text); text-decoration: none;
-  background: linear-gradient(135deg, var(--brand-2), var(--brand)); box-shadow: 0 0 0 3px rgba(var(--brand2-rgb), 0.25), 0 8px 24px -8px rgba(var(--brand-rgb), 0.9);
+  background: var(--grad); box-shadow: 0 0 0 3px rgba(var(--brand2-rgb), 0.25), 0 8px 24px -8px rgba(var(--brand-rgb), 0.9);
 }
 .hello { font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sub { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -89,6 +89,6 @@ const greet = computed(() => {
 .temp { font-weight: 700; }
 .round { cursor: pointer; font: inherit; position: relative; width: 46px; height: 46px; border-radius: 50% !important; display: grid; place-items: center; color: var(--text); text-decoration: none; }
 .badge { position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #ff7a8a; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
-.add { height: 46px !important; color: #141416 !important; font-weight: 700; }
+.add { height: 46px !important; font-weight: 700; }
 @media (max-width: 599px) { .hello { font-size: 18px; } .sub { font-size: 12px; } .avatar { width: 42px; height: 42px; font-size: 18px; } .round, .chip { height: 42px; } .round { width: 42px; } }
 </style>

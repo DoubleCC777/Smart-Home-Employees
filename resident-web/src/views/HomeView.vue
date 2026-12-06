@@ -5,6 +5,10 @@ import DollhouseScene from '@/components/dollhouse/DollhouseScene.vue';
 import RoomPanel from '@/components/rooms/RoomPanel.vue';
 import { useHouseStore } from '@/stores/house';
 import { initialOf, roomIcon } from '@/utils/format';
+import { useAvatarStore } from '@/stores/avatar';
+import { useDevicesStore } from '@/stores/devices';
+import { api } from '@/services/features.service';
+import { parseCommand } from '@/utils/avatarCommand';
 
 const house = useHouseStore();
 const { mdAndUp } = useDisplay();
@@ -34,7 +38,39 @@ watch(() => house.selectedRoomId, (id) => {
 });
 
 function onSelectRoom(id: string | null) {
-  if (id) house.selectRoom(id); else if (mdAndUp.value) house.clearSelection();
+  if (id) { house.selectRoom(id); if (avatar.on) scene.value?.walkToRoom(id); } else if (mdAndUp.value) house.clearSelection();
+}
+
+// ---------- ตัวละครในบ้าน + สั่งด้วยข้อความ ("ไปห้องครัว", "เปิดไฟห้องนอน", "เข้านอน")
+const avatar = useAvatarStore();
+const devStore = useDevicesStore();
+const cmd = ref('');
+const cmdBusy = ref(false);
+const say = ref('');
+let sayT: number | undefined;
+const speak = (t: string) => { say.value = t; clearTimeout(sayT); sayT = window.setTimeout(() => (say.value = ''), 3800); };
+const canControl = computed(() => house.current?.role !== 'guest');
+const sceneList = ref<{ key: string; name: string }[]>([]);
+watch(() => house.currentId, async (id) => { if (!id) return; try { sceneList.value = (await api.scenes(id)).map((x) => ({ key: x.key, name: x.name })); } catch { sceneList.value = []; } }, { immediate: true });
+async function runCmd() {
+  const d = dash.value; if (!d || !cmd.value.trim()) return;
+  const c = parseCommand(cmd.value, d.rooms, d.devices, sceneList.value);
+  cmd.value = '';
+  if (c.type === 'unknown') { speak('ยังไม่เข้าใจ ลองพิมพ์ เช่น "ไปห้องครัว" หรือ "เปิดไฟห้องนอน"'); return; }
+  if (c.type === 'walk') { house.selectRoom(c.room.id); speak(`กำลังไป${c.room.name}`); scene.value?.walkToRoom(c.room.id); return; }
+  if (!canControl.value) { speak('ผู้เข้าชั่วคราวสั่งงานอุปกรณ์ไม่ได้'); return; }
+  if (c.type === 'scene') {
+    speak(`เริ่มฉาก "${c.name}"`); scene.value?.avatarInteract();
+    try { await api.runScene(house.currentId, c.key); } catch (e) { speak((e as Error).message); }
+    return;
+  }
+  if (!c.devices.length) { speak(`ไม่พบอุปกรณ์ที่สั่งได้${c.room ? `ใน${c.room.name}` : ''}`); return; }
+  const go = async () => {
+    cmdBusy.value = true;
+    try { await Promise.all(c.devices.map((dv) => devStore.control(dv, c.patch).catch(() => null))); speak(`ส่งคำสั่ง "${c.text}" แล้ว (${c.devices.length} อุปกรณ์) — รออุปกรณ์ยืนยัน`); }
+    finally { cmdBusy.value = false; }
+  };
+  if (c.room) { house.selectRoom(c.room.id); speak(`กำลังไป${c.room.name}…`); scene.value?.walkToRoom(c.room.id, true, go); } else { scene.value?.avatarInteract(); go(); }
 }
 </script>
 
@@ -60,9 +96,18 @@ function onSelectRoom(id: string | null) {
           :roof="house.roofVisible"
           :selected-room-id="house.selectedRoomId"
           :selected-device-id="house.selectedDeviceId"
+          :avatar="avatar.on ? avatar.style : null"
           @select-room="onSelectRoom"
           @select-device="house.selectDevice"
         />
+
+        <!-- สั่งตัวละครด้วยข้อความ -->
+        <form v-if="avatar.on" class="cmd glass glass-strong" @submit.prevent="runCmd">
+          <v-icon size="20" class="muted">mdi-account-voice</v-icon>
+          <input v-model="cmd" :disabled="cmdBusy" maxlength="80" placeholder='บอกให้ทำ… เช่น "เปิดไฟห้องนอน"' aria-label="สั่งด้วยข้อความ" />
+          <button type="submit" class="go" :disabled="!cmd.trim() || cmdBusy" aria-label="ส่งคำสั่ง"><v-icon size="18" color="white">mdi-arrow-up</v-icon></button>
+        </form>
+        <transition name="fade"><div v-if="say" class="say glass glass-strong">{{ say }}</div></transition>
 
         <!-- เลือกชั้น / หลังคา -->
         <div class="top-right">
@@ -139,21 +184,27 @@ function onSelectRoom(id: string | null) {
 .top-right { position: absolute; right: 14px; top: 14px; display: flex; gap: 8px; align-items: center; }
 .seg { display: flex; padding: 4px; border-radius: 999px !important; }
 .seg button { padding: 0 14px; height: 38px; border-radius: 999px; border: 0; background: transparent; color: var(--text); font: inherit; cursor: pointer; font-size: 14px; }
-.seg button.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; font-weight: 700; }
+.seg button.on { background: var(--grad); color: #fff; font-weight: 700; }
 .ctl { width: 46px; height: 46px; border-radius: 50% !important; display: grid; place-items: center; color: var(--text); cursor: pointer; }
-.ctl.on { background: rgba(141, 216, 232, 0.35); }
+.ctl.on { background: var(--grad); color: #fff; }
 .zoom { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; padding: 4px; border-radius: 18px !important; }
 .zoom button { width: 42px; height: 42px; border: 0; background: transparent; color: var(--text); border-radius: 14px; cursor: pointer; }
-.zoom button:hover, .zl:hover { background: rgba(var(--brand-rgb), 0.35); }
+.zoom button:hover, .zl:hover { background: rgba(var(--text-rgb), 0.1); }
 .zl { width: 42px; height: 42px; display: grid; place-items: center; color: var(--text); border-radius: 14px; }
 .sim-badge { position: absolute; left: 14px; top: 14px; padding: 4px 10px; border-radius: 999px; font-size: 12px; background: rgba(255, 179, 107, 0.16); color: var(--warn-text); border: 1px dashed rgba(255, 179, 107, 0.5); pointer-events: none; }
 .members { position: absolute; left: 14px; bottom: 14px; right: 74px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .member { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px !important; flex: none; }
-.mav { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: rgba(var(--brand-rgb), 0.5); position: relative; }
-.mav.home::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #7fe0b0; border: 2px solid #221f3d; }
+.mav { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--grad); color: #fff; position: relative; }
+.mav.home::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #7fe0b0; border: 2px solid var(--bg); }
 .mname { font-size: 13px; font-weight: 600; white-space: nowrap; }
 .mstate { font-size: 11px; color: rgba(var(--text-rgb), 0.55); }
 .mstate.home { color: var(--info-text); }
+.cmd { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); width: min(440px, calc(100% - 100px)); display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 999px !important; z-index: 3; }
+.cmd input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--text); font: inherit; font-size: 14px; }
+.cmd input::placeholder { color: var(--muted); }
+.cmd .go { width: 34px; height: 34px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--grad); cursor: pointer; flex: none; }
+.cmd .go:disabled { opacity: .45; cursor: default; }
+.say { position: absolute; left: 50%; bottom: 124px; transform: translateX(-50%); max-width: calc(100% - 40px); padding: 8px 14px; border-radius: 16px !important; font-size: 13.5px; z-index: 3; text-align: center; }
 .hint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); font-size: 12px; pointer-events: none; white-space: nowrap; }
 .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .q { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border-radius: 20px !important; font-size: 12px; }
@@ -161,12 +212,12 @@ function onSelectRoom(id: string | null) {
 .section-title { margin: 4px 2px -4px; font-weight: 700; color: var(--secondary); }
 .room-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .rchip { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; border-radius: 20px !important; color: var(--text); font: inherit; text-align: left; cursor: pointer; min-height: 104px; }
-.rci { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(var(--brand-rgb), 0.45); }
+.rci { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--grad); color: #fff; }
 .rname { font-weight: 600; }
 .rmeta { font-size: 12px; }
 .lit { position: absolute; top: 14px; right: 14px; width: 9px; height: 9px; border-radius: 50%; background: #ffb36b; box-shadow: 0 0 10px #ffb36b; }
 .sheet { border-radius: 28px 28px 0 0 !important; padding-bottom: var(--safe-bottom); overflow-y: auto; }
 .grab { width: 44px; height: 5px; border-radius: 3px; background: rgba(var(--text-rgb), 0.3); margin: 10px auto 0; }
 .min-w-0 { min-width: 0; }
-@media (max-width: 959px) { .hint { display: none; } }
+@media (max-width: 959px) { .hint { display: none; } .cmd { left: 12px; right: 66px; width: auto; transform: none; bottom: 70px; } .say { bottom: 118px; } }
 </style>

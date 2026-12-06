@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 export type FurnitureKind =
   | 'bed_double' | 'bed_single' | 'wardrobe' | 'nightstand' | 'sofa' | 'armchair' | 'coffee_table' | 'tv' | 'rug' | 'bookshelf' | 'plant'
   | 'dining_table' | 'chair' | 'counter' | 'fridge' | 'stove' | 'desk' | 'office_chair' | 'toilet' | 'sink' | 'bathtub' | 'shower' | 'washer'
-  | 'stairs' | 'car';
+  | 'stairs' | 'car' | 'door' | 'glass_door' | 'window';
 
 export interface FurnitureItem { id?: string; kind: FurnitureKind; floor: number; x: number; z: number; rot: number; color?: string | null }
 
@@ -37,8 +37,14 @@ export const FURNITURE: Record<FurnitureKind, FurnitureDef> = {
   washer: { name: 'เครื่องซักผ้า', w: 0.6, d: 0.6, cat: 'ห้องน้ำ', icon: 'mdi-washing-machine', color: 0xf2efeb },
   stairs: { name: 'บันได', w: 1.0, d: 2.8, cat: 'อื่นๆ', icon: 'mdi-stairs', color: 0x8b6a52 },
   car: { name: 'รถยนต์', w: 1.85, d: 4.5, cat: 'อื่นๆ', icon: 'mdi-car-side', color: 0x8dd8e8 },
+  door: { name: 'ประตู', w: 0.9, d: 0.2, cat: 'ประตู/หน้าต่าง', icon: 'mdi-door', color: 0x6b4a36 },
+  glass_door: { name: 'ประตูกระจกบานเลื่อน', w: 1.8, d: 0.2, cat: 'ประตู/หน้าต่าง', icon: 'mdi-door-sliding', color: 0x3a3a3e },
+  window: { name: 'หน้าต่าง', w: 1.2, d: 0.2, cat: 'ประตู/หน้าต่าง', icon: 'mdi-window-closed-variant', color: 0x3a3a3e },
 };
 export const FURNITURE_KINDS = Object.keys(FURNITURE) as FurnitureKind[];
+/** ประตู/หน้าต่าง — วางบนแนวผนัง */
+export const OPENINGS: string[] = ['door', 'glass_door', 'window'];
+export const isOpening = (k: string) => OPENINGS.includes(k);
 
 export const sizeOf = (kind: FurnitureKind, rot = 0) => {
   const f = FURNITURE[kind];
@@ -110,6 +116,27 @@ export function buildPiece(kind: FurnitureKind, colorHex?: string | null, shadow
     case 'bathtub': box(w, 0.55, d, main, 0, 0, 0); box(w - 0.15, 0.05, d - 0.15, 0x8dd8e8, 0, 0.52, 0, { transparent: true, opacity: 0.8 }, 0); break;
     case 'shower': box(w, 0.06, d, 0xb9b3d3, 0, 0, 0, {}, 0); box(0.03, 2.0, d, main, w / 2 - 0.02, 0, 0, { transparent: true, opacity: 0.35 }, 0); break;
     case 'washer': box(w, 0.85, d, main, 0, 0, 0); { const door = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 20), mat(0x8dd8e8, { transparent: true, opacity: 0.8 })); door.rotation.x = Math.PI / 2; door.position.set(0, 0.45, d / 2 + 0.01); g.add(door); } break;
+    case 'door': {
+      const t = 0.18; // หนากว่าผนังเล็กน้อย ให้เห็นทั้งสองด้าน
+      box(w, 2.15, t, 0x3a2a20, 0, 0, 0, {}, 0); // วงกบ
+      box(w - 0.1, 2.08, t + 0.01, main, 0, 0, 0, { roughness: 0.6 }, 0);
+      for (const sz of [-1, 1]) box(0.04, 0.04, 0.05, 0xd9b26a, w / 2 - 0.16, 1.0, sz * (t / 2 + 0.02), { metalness: 0.7, roughness: 0.3 }, 0);
+      break;
+    }
+    case 'glass_door': {
+      const t = 0.18;
+      box(w, 2.2, t, main, 0, 0, 0, {}, 0);
+      for (const sx of [-1, 1]) box(w / 2 - 0.08, 2.06, t + 0.01, 0xbfe6f2, sx * (w / 4 - 0.01), 0.07, 0, { transparent: true, opacity: 0.55, roughness: 0.05, emissive: 0x8dd8e8, emissiveIntensity: 0.15 }, 0);
+      break;
+    }
+    case 'window': {
+      const t = 0.18;
+      box(w, 1.3, t, main, 0, 0.9, 0, {}, 0); // กรอบ
+      box(w - 0.1, 1.2, t + 0.01, 0xbfe6f2, 0, 0.95, 0, { transparent: true, opacity: 0.55, roughness: 0.05, emissive: 0x8dd8e8, emissiveIntensity: 0.15 }, 0);
+      box(0.04, 1.2, t + 0.02, main, 0, 0.95, 0, {}, 0);
+      box(w + 0.1, 0.05, t + 0.1, 0xe8e2da, 0, 0.86, 0, {}, 0); // ขอบล่าง
+      break;
+    }
     case 'stairs': for (let i = 0; i < 12; i++) box(w, 0.25 * (i + 1), d / 12, main, 0, 0, -d / 2 + (i + 0.5) * (d / 12), {}, 0); break;
     case 'car':
       box(w, 0.55, d, main, 0, 0.25, 0, { metalness: 0.5, roughness: 0.35 }, 0.12);

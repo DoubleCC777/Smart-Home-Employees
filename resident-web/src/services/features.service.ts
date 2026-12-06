@@ -134,3 +134,35 @@ export const integrationsApi = {
   removeDevice: async (id: string) => (await http.delete(`/resident/devices/${id}`)).data,
   hubClaim: async (houseId: string, code: string, name?: string) => (await http.post<Integration>('/resident/integrations/hub/claim', { code, name }, P(houseId))).data,
 };
+
+// ---------------- บิลและแพ็กเกจ (ของบ้าน — เจ้าของบ้านดูได้)
+export interface Subscription { package: string; price_month: number; camera_limit: number; video_days: number; member_limit: number; features: string[] | null; status: 'trial' | 'active' | 'expired' | 'cancelled'; expires_at: string | null }
+export interface Invoice { id: string; no: string; period: string; package_name: string; amount: number; vat: number; total: number; status: 'issued' | 'paid' | 'overdue' | 'void'; due_date: string; paid_at: string | null; pay_method: string | null; pay_ref: string | null; note: string | null }
+export interface InvoiceDetail extends Invoice { unit_no: string; house_no: string | null; project: string; project_address: string | null; company: { name: string; taxId: string; address: string; phone: string; email: string; bank: string }; owner: { name: string } | null }
+export const billingApi = {
+  subscription: async (houseId: string) => (await http.get<Subscription | null>(`/houses/${houseId}/subscription`)).data,
+  invoices: async (houseId: string) => (await http.get<Invoice[]>(`/houses/${houseId}/invoices`)).data,
+  invoice: async (id: string) => (await http.get<InvoiceDetail>(`/invoices/${id}`)).data,
+};
+
+// ---------------- ช่องทางแจ้งเตือนของฉัน (Push บนเครื่องนี้ · LINE)
+export interface Channels {
+  line: { available: boolean; linked: boolean; displayName: string | null; linkedAt: string | null; enabled: boolean; basicId: string | null };
+  push: { available: boolean; publicKey: string | null; devices: { endpoint: string; ua: string | null; created_at: string }[] };
+}
+export const channelsApi = {
+  get: async () => (await http.get<Channels>('/me/channels')).data,
+  lineCode: async () => (await http.post<{ code: string; expiresAt: string; basicId: string | null; addFriendUrl: string | null }>('/me/line/link-code', {})).data,
+  lineUnlink: async () => (await http.delete('/me/line')).data,
+  pushAdd: async (sub: PushSubscriptionJSON) => (await http.post('/me/push-subscriptions', sub)).data,
+  pushRemove: async (endpoint: string) => (await http.post('/me/push-subscriptions/remove', { endpoint })).data,
+  test: async () => (await http.post<{ deliveries: { channel: string; ok: boolean; error?: string }[] }>('/me/notifications/test', {})).data,
+};
+
+// ---------------- PDPA: สิทธิ์ของเจ้าของข้อมูล
+export interface DataRequest { id: string; kind: 'delete' | 'export'; status: 'pending' | 'done' | 'rejected'; reason: string | null; result_note: string | null; created_at: string; handled_at: string | null }
+export const privacyApi = {
+  exportMine: async () => (await http.get<Blob>('/me/data-export', { responseType: 'blob' })).data,
+  requestDeletion: async (reason: string) => (await http.post<DataRequest>('/me/deletion-request', { reason })).data,
+  requests: async () => (await http.get<DataRequest[]>('/me/data-requests')).data,
+};

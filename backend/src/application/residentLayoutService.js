@@ -1,5 +1,5 @@
 import { forbidden, invalid } from '../domain/errors.js';
-import { FURNITURE, FURNITURE_KINDS, footprintOf } from '../domain/furnitureCatalog.js';
+import { FURNITURE, FURNITURE_KINDS, OPENINGS, footprintOf } from '../domain/furnitureCatalog.js';
 import { TEMPLATE_KEYS, buildTemplate, templateList } from '../domain/layoutTemplates.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -76,7 +76,7 @@ export function createResidentLayoutService({ layout, rooms, smartDevices, acces
       const s = footprintOf(f.kind, rot);
       const x = num(f.x); const z = num(f.z);
       // รถ/ต้นไม้วางนอกตัวบ้านได้เล็กน้อย (ลานจอด สวน) — ที่เหลือต้องอยู่ในบ้าน
-      const out = f.kind === 'car' || f.kind === 'plant' ? 6 : 0;
+      const out = f.kind === 'car' || f.kind === 'plant' ? 6 : OPENINGS.includes(f.kind) ? 0.3 : 0;
       if (x - s.w / 2 < -out - EPS || z - s.d / 2 < -out - EPS || x + s.w / 2 > W + out + EPS || z + s.d / 2 > D + out + EPS) throw invalid(`${FURNITURE[f.kind].name} เกินขอบบ้าน`);
       const color = /^#[0-9a-f]{6}$/i.test(String(f.color || '')) ? String(f.color).toLowerCase() : null;
       return { kind: f.kind, floor: fl, x, z, rot, color };

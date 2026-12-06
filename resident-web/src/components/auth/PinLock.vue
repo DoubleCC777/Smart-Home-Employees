@@ -35,7 +35,7 @@ function switchUser() {
 <template>
   <div class="lock">
     <div class="app-bg" />
-    <div class="inner">
+    <div class="inner glass">
       <div class="avatar">{{ initialOf(auth.user?.name || '') }}</div>
       <div class="muted mb-6">ยินดีต้อนรับกลับ คุณ{{ auth.firstName }}</div>
       <PinPad title="ใส่ PIN เพื่อเข้าใช้งาน" :error="error" :busy="busy" show-forgot @complete="submit" @forgot="forgot" />
@@ -46,9 +46,10 @@ function switchUser() {
 
 <style scoped>
 .lock { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; background: var(--bg); overflow-y: auto; }
-.inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: 32px 20px calc(24px + var(--safe-bottom)); width: 100%; }
+.inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: 30px 22px 22px; width: calc(100% - 32px); max-width: 410px; margin: 24px 0 calc(24px + var(--safe-bottom)); border-radius: 30px; }
+.inner > * { position: relative; z-index: 1; }
 .avatar {
   width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; font-weight: 700; margin-bottom: 10px;
-  background: linear-gradient(135deg, var(--brand-2), var(--brand)); box-shadow: 0 0 30px rgba(var(--brand2-rgb), 0.55); animation: float 4s ease-in-out infinite;
+  background: var(--grad); color: #fff; border: 6px solid rgba(255, 255, 255, 0.14); background-clip: padding-box; box-shadow: 0 14px 34px -12px rgba(216, 67, 31, 0.8);
 }
 </style>

@@ -166,7 +166,7 @@ const statusText: Record<string, string> = { confirmed: 'สำเร็จ', fa
 </template>
 
 <style scoped>
-.ctl { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 14px; border-radius: 16px; background: rgba(var(--brand-rgb), 0.14); }
+.ctl { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 14px; border-radius: 16px; background: rgba(var(--text-rgb), 0.05); border: 1px solid var(--glass-border); }
 .row-power { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 16px; min-height: 48px; }
 .lbl { font-size: 14px; color: rgba(var(--text-rgb), 0.75); margin-top: 4px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -178,7 +178,7 @@ const statusText: Record<string, string> = { confirmed: 'สำเร็จ', fa
 .tval small { font-size: 18px; color: rgba(var(--text-rgb), 0.7); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(var(--brand2-rgb), 0.35); background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
-.chip.on { background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; border-color: transparent; font-weight: 600; }
+.chip.on { background: var(--grad); color: #fff; border-color: transparent; font-weight: 600; }
 .chip:disabled { opacity: 0.45; cursor: default; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
 .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }

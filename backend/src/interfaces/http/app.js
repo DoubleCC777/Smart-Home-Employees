@@ -32,7 +32,7 @@ export async function buildApp({ services, tokens, meta, config, realtime, acces
     if (config.isProd) reply.header('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
     if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store'); // ข้อมูลส่วนตัวห้ามแคช
   });
-  await app.register(rateLimit, { global: false });
+  await app.register(rateLimit, { global: false, errorResponseBuilder: (_req, ctx) => ({ statusCode: 429, message: `ส่งคำขอถี่เกินไป กรุณารอ ${String(ctx.after).replace('minute', 'นาที').replace('second', 'วินาที').replace(/s\b/, '')} แล้วลองใหม่` }) });
 
   // JSON ที่ body ว่าง (เช่นปุ่มอนุมัติ/ลบ) ถือเป็น {}
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => {

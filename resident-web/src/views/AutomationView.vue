@@ -176,7 +176,7 @@ const schText = (s: Scene) => (s.schedule.on && s.schedule.time
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
 .scene { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .top { display: flex; gap: 12px; align-items: flex-start; }
-.ic { width: 52px; height: 52px; flex: none; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(135deg, var(--brand-2), var(--brand)); color: #141416; }
+.ic { width: 52px; height: 52px; flex: none; border-radius: 16px; display: grid; place-items: center; background: var(--grad); color: #fff; }
 .away .ic, .vacation .ic { background: linear-gradient(135deg, #ffd2a6, #ffb36b); }
 .good_night .ic { background: linear-gradient(135deg, #c9b6a6, #4b4185); color: var(--text); }
 .morning .ic { background: linear-gradient(135deg, #bdf0f8, #8dd8e8); }

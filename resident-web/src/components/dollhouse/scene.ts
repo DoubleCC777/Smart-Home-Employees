@@ -6,7 +6,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import gsap from 'gsap';
 import type { Device, Room } from '@/types';
 import type { FloorView } from '@/stores/house';
-import { buildPiece, type FurnitureItem } from './furniture';
+import { buildPiece, isOpening, type FurnitureItem } from './furniture';
+import { Avatar, type AvatarStyle } from './avatar';
 
 export const FLOOR_H = 3.0;
 const WALL_H = 2.8;
@@ -26,7 +27,7 @@ export interface DollhouseEvents {
   onHoverRoom?: (roomId: string | null) => void;
 }
 
-interface WallInfo { mesh: THREE.Mesh; normal: THREE.Vector3; exterior: boolean; floor: number; current: number }
+interface WallInfo { mesh: THREE.Mesh; normal: THREE.Vector3; exterior: boolean; floor: number; current: number; line?: { h: boolean; at: number; from: number; to: number } }
 
 const mat = (color: number, opts: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.05, ...opts });
@@ -131,9 +132,60 @@ export class Dollhouse {
 
   /** furniture: รายการที่ลูกบ้านจัดเอง · null = วางเฟอร์นิเจอร์ให้อัตโนมัติตามประเภทห้อง */
   private autoFurniture = true;
+  // ---------- ตัวละคร (Avatar): อยู่นอกกลุ่มบ้าน จึงไม่หายเวลาวาดบ้านใหม่ · ตามความสูง/การซ่อนของชั้นที่ยืนอยู่
+  private avatar: Avatar | null = null;
+  private clock = new THREE.Clock();
+  private roomsData: Room[] = [];
+  private furnitureData: FurnitureItem[] | null = null;
+  private foot = { w: 10, d: 8 };
+  setAvatar(style: AvatarStyle | null) {
+    if (!style) { this.avatar?.dispose(); this.avatar = null; return; }
+    if (this.avatar) { this.avatar.setStyle(style); return; }
+    this.avatar = new Avatar(style);
+    this.scene.add(this.avatar.root);
+    this.placeAvatarHome();
+  }
+  private placeAvatarHome() {
+    if (!this.avatar) return;
+    const r = this.roomsData.find((x) => x.floor === 1 && x.kind === 'living') || this.roomsData.find((x) => x.floor === 1) || this.roomsData[0];
+    this.avatar.floor = r?.floor || 1;
+    this.avatar.root.position.set(r ? r.x + r.w * 0.55 : this.foot.w / 2, 0, r ? r.z + r.d * 0.6 : this.foot.d / 2);
+  }
+  /** เดินไปกลางห้อง (ข้ามชั้นผ่านบันได/โถง) แล้วทำท่ากดสวิตช์ถ้า interact */
+  walkToRoom(roomId: string, interact = false, onArrive?: () => void) {
+    const a = this.avatar; const r = this.roomsData.find((x) => x.id === roomId);
+    if (!a || !r) { onArrive?.(); return; }
+    const target = { x: r.x + r.w * (0.4 + Math.random() * 0.2), z: r.z + r.d * (0.45 + Math.random() * 0.2), floor: r.floor };
+    const pts: { x: number; z: number; floor: number }[] = [];
+    if (r.floor !== a.floor) {
+      const st = (f: number) => {
+        const s = this.furnitureData?.find((x) => x.kind === 'stairs' && x.floor === f);
+        if (s) return { x: s.x, z: s.z };
+        const h = this.roomsData.find((x) => x.floor === f && x.kind === 'hall');
+        return h ? { x: h.x + h.w / 2, z: h.z + h.d / 2 } : null;
+      };
+      const here = st(a.floor) || { x: a.root.position.x, z: a.root.position.z };
+      pts.push({ ...here, floor: a.floor }, { ...(st(r.floor) || here), floor: r.floor });
+    }
+    pts.push(target);
+    a.walk(pts, () => { if (interact) a.interact(); onArrive?.(); });
+  }
+  avatarInteract() { this.avatar?.interact(); }
+  private updateAvatar() {
+    const a = this.avatar; if (!a) return;
+    const dt = Math.min(this.clock.getDelta(), 0.1);
+    a.update(dt);
+    const g = this.floorGroups.get(a.floor) || this.floorGroups.get(1);
+    a.root.position.y = g ? g.position.y : 0;
+    a.root.visible = !!g && g.visible && (this.floorView === 'all' || a.floor <= this.floorView);
+  }
+  private customOpenings = false; // มีประตู/หน้าต่างที่วางเอง → ไม่สร้างหน้าต่าง/ประตูอัตโนมัติ
   setData(rooms: Room[], devices: Device[], footprint: { w: number; d: number }, furniture: FurnitureItem[] | null = null) {
     this.clearHouse();
     this.autoFurniture = !furniture;
+    this.roomsData = rooms; this.furnitureData = furniture; this.foot = { w: footprint.w || 10, d: footprint.d || 8 };
+    if (this.avatar && !this.floorGroups.size && !rooms.some((r) => r.floor === this.avatar!.floor)) this.placeAvatarHome();
+    this.customOpenings = !!furniture?.some((f) => isOpening(f.kind));
     const W = footprint.w || 10;
     const D = footprint.d || 8;
     this.center.set(W / 2, 1.6, D / 2);
@@ -218,6 +270,18 @@ export class Dollhouse {
       piece.rotation.y = -(it.rot || 0) * Math.PI / 180;
       const room = rooms.find((r) => r.floor === it.floor && it.x >= r.x && it.x <= r.x + r.w && it.z >= r.z && it.z <= r.z + r.d);
       if (room) piece.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.userData.roomId = room.id; this.pickables.push(o); } });
+      // ประตู/หน้าต่าง: ติดกับผนังที่อยู่ใต้ ให้ยุบลงพร้อมผนังเวลาผนังหันหากล้อง · ผนังกั้นห้องเตี้ย → ย่อตามความสูงผนัง
+      if (isOpening(it.kind)) {
+        const wall = this.walls.find((w) => w.floor === it.floor && w.line && (w.line.h
+          ? Math.abs(it.z - w.line.at) < 0.2 && it.x >= w.line.from - 0.1 && it.x <= w.line.to + 0.1
+          : Math.abs(it.x - w.line.at) < 0.2 && it.z >= w.line.from - 0.1 && it.z <= w.line.to + 0.1));
+        if (wall) {
+          piece.position.set(it.x - wall.mesh.position.x, 0, it.z - wall.mesh.position.z);
+          if (!wall.exterior) piece.scale.y = LOW_WALL / WALL_H;
+          wall.mesh.add(piece);
+          continue;
+        }
+      }
       g.add(piece);
     }
   }
@@ -325,21 +389,21 @@ export class Dollhouse {
         const cap = new THREE.Mesh(new THREE.BoxGeometry(horizontal ? len + WALL_T : WALL_T + 0.02, 0.06, horizontal ? WALL_T + 0.02 : len + WALL_T), extTopMat);
         cap.position.y = h;
         m.add(cap);
-        // หน้าต่าง
+        // หน้าต่าง (อัตโนมัติ — ถ้าลูกบ้านวางประตู/หน้าต่างเอง จะใช้ของที่วางแทน)
         const winW = Math.min(2.2, len * 0.45);
-        if (len > 1.6 && room.kind !== 'hall') {
+        if (!this.customOpenings && len > 1.6 && room.kind !== 'hall') {
           const win = new THREE.Mesh(new THREE.BoxGeometry(horizontal ? winW : WALL_T + 0.04, 1.15, horizontal ? WALL_T + 0.04 : winW), glassMat);
           win.position.y = 1.55;
           m.add(win);
         }
         // ประตูหน้าบ้าน
-        if (groundFloor && room.kind === 'hall' && normal.z > 0) {
+        if (!this.customOpenings && groundFloor && room.kind === 'hall' && normal.z > 0) {
           const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.1, WALL_T + 0.05), doorMat);
           door.position.y = 1.05;
           m.add(door);
         }
       }
-      this.walls.push({ mesh: m, normal, exterior, floor, current: 1 });
+      this.walls.push({ mesh: m, normal, exterior, floor, current: 1, line: horizontal ? { h: true, at: z1, from: Math.min(x1, x2), to: Math.max(x1, x2) } : { h: false, at: x1, from: Math.min(z1, z2), to: Math.max(z1, z2) } });
     };
 
     for (const r of rooms) {
@@ -590,6 +654,7 @@ export class Dollhouse {
     if (document.hidden) return;
     this.controls.update();
     this.updateWalls();
+    this.updateAvatar();
     this.renderer.render(this.scene, this.camera);
     this.updateMarkers();
   };
@@ -604,6 +669,7 @@ export class Dollhouse {
   dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.frame);
+    this.avatar?.dispose(); this.avatar = null;
     this.resizeObs.disconnect();
     const el = this.renderer.domElement;
     el.removeEventListener('pointermove', this.onPointerMove);

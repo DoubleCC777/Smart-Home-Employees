@@ -12,10 +12,12 @@
   },
   "dependencies": {
     "@mdi/font": "^7.4.47",
+    "@types/qrcode": "^1.5.6",
     "axios": "^1.22.0",
     "gsap": "^3.15.1",
     "leaflet": "^1.9.4",
     "pinia": "^2.3.1",
+    "qrcode": "^1.5.4",
     "socket.io-client": "^4.8.4",
     "three": "^0.170.0",
     "vue": "^3.5.47",
