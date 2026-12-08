@@ -20,6 +20,21 @@ document.addEventListener('click', (e) => {
   }
 });
 
+// ขนาดการแสดงผลให้เหมือนกันทุกจอคอม/โน้ตบุ๊ก (13 / 14 / 15.6 / 16 นิ้ว ...):
+// ย่อ-ขยายทั้งหน้าให้ความกว้างของเนื้อหาเท่ากับ 1600 จุดเสมอ = ภาพเดียวกับโน้ตบุ๊ก 14 นิ้วที่ย่อเหลือ 80%
+// จอเล็กย่อลง จอใหญ่ขยายขึ้น (ไม่เกิน 125%) · มือถือ/แท็บเล็ตจอสัมผัส และจอแคบกว่า 1024 แสดงขนาดปกติ
+const DESIGN_WIDTH = 1600;
+function fitScreen() {
+  const w = window.innerWidth;
+  const desktop = w >= 1024 && window.matchMedia('(pointer: fine)').matches;
+  const z = desktop ? Math.min(1.25, Math.max(0.6, w / DESIGN_WIDTH)) : 1;
+  const root = document.documentElement.style;
+  root.zoom = String(z);
+  root.setProperty('--ui-zoom', String(z));
+}
+fitScreen();
+window.addEventListener('resize', fitScreen);
+
 const H = () => import('./pages/house/HouseLayout.vue');
 const routes = [
   { path: '/login', component: () => import('./pages/Login.vue'), meta: { public: true, bare: true } },

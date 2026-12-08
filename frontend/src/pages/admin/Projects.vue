@@ -86,7 +86,7 @@ const headers = computed(() => [
 
 <style scoped>
 /* แถวโครงการ: ตัวใหญ่ กล่องรหัสใหญ่ · ความสูงแถวคำนวณจากความสูงจอ ให้ 10 แถวพอดีจอไม่ต้องเลื่อน */
-.project-table :deep(.v-data-table__td) { font-size: 1.05rem; height: max(44px, calc((100dvh - var(--big-table-offset, 450px)) / 10)) !important; }
+.project-table :deep(.v-data-table__td) { font-size: 1.05rem; height: max(44px, calc((var(--screen-h) - var(--big-table-offset, 450px)) / 10)) !important; }
 .project-table :deep(.font-weight-bold) { font-size: 1.15rem; line-height: 1.2; }
 .project-table :deep(.text-caption) { font-size: 0.88rem !important; line-height: 1.2 !important; }
 .project-table :deep(.v-avatar) { font-size: 1rem; font-weight: 700; }

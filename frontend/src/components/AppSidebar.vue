@@ -68,13 +68,15 @@ function focusSearch() {
 }
 defineExpose({ focusSearch });
 
+// อัตราย่อของหน้าเว็บ (ตั้งใน style.css จอคอมย่อเหลือ 0.8) — ตำแหน่งที่วัดจากจอเป็นขนาดหลังย่อแล้ว ต้องหารกลับก่อนนำไปวาง
+const uiZoom = () => parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
 // ไฮไลต์ที่เลื่อนไปยังเมนูที่เลือก
 function measure() {
   const b = body.value; if (!b) return;
   const el = b.querySelector('.sb-item.active');
   if (!el) { ind.value = { ...ind.value, show: false }; return; }
-  const br = b.getBoundingClientRect(); const r = el.getBoundingClientRect();
-  ind.value = { top: r.top - br.top + b.scrollTop, left: r.left - br.left, width: r.width, height: r.height, show: true };
+  const br = b.getBoundingClientRect(); const r = el.getBoundingClientRect(); const z = uiZoom();
+  ind.value = { top: (r.top - br.top) / z + b.scrollTop, left: (r.left - br.left) / z, width: r.width / z, height: r.height / z, show: true };
 }
 let t1; let t2;
 function later() { nextTick(measure); clearTimeout(t1); clearTimeout(t2); t1 = setTimeout(measure, 220); t2 = setTimeout(measure, 460); }
@@ -85,8 +87,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', later));
 // คำอธิบายเมื่อชี้ไอคอนตอนย่อ
 function showTip(e, text) {
   if (!mini.value) return;
-  const r = e.currentTarget.getBoundingClientRect();
-  tip.value = { text, x: r.right + 14, y: r.top + r.height / 2 };
+  const r = e.currentTarget.getBoundingClientRect(); const z = uiZoom();
+  tip.value = { text, x: r.right / z + 14, y: (r.top + r.height / 2) / z };
 }
 const hideTip = () => { tip.value = null; };
 watch(mini, hideTip);

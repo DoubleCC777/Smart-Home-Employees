@@ -500,7 +500,7 @@ const logHeaders = [
   margin-bottom: -24px;
 }
 .log-fit :deep(.v-data-table__td) {
-  height: max(36px, calc((100dvh - 587px) / 10)) !important;
+  height: max(36px, calc((var(--screen-h) - 587px) / 10)) !important;
 }
 .log-table :deep(.v-data-table__th) {
   font-size: 0.9rem;
