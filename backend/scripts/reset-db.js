@@ -5,9 +5,15 @@ import path from 'node:path';
 import pg from 'pg';
 import mongoose from 'mongoose';
 import { config } from '../src/config/env.js';
+import { acquireDataLock } from '../src/infrastructure/instanceLock.js';
 
 if (!process.argv.includes('--yes')) {
   console.error('คำสั่งนี้ลบข้อมูลทั้งหมด! ถ้าแน่ใจให้รัน: npm run reset-db -- --yes');
+  process.exit(1);
+}
+const lock = acquireDataLock(config.dataDir, "reset-db");
+if (!lock.ok) {
+  console.error(`ฐานข้อมูลถูกใช้อยู่โดยโปรเซส ${lock.holder.pid} (${lock.holder.what || "backend"}) — ปิด backend / npm run dev ก่อน แล้วค่อยรันคำสั่งนี้`);
   process.exit(1);
 }
 if (config.pgUrl) {

@@ -6,7 +6,10 @@ import { Bar, Line, Doughnut } from 'vue-chartjs';
 import { Chart as C, BarElement, LineElement, PointElement, ArcElement, CategoryScale, LinearScale, Tooltip, Legend, Filler } from 'chart.js';
 C.register(BarElement, LineElement, PointElement, ArcElement, CategoryScale, LinearScale, Tooltip, Legend, Filler);
 C.defaults.font.family = "'Inter', 'Noto Sans Thai', system-ui, sans-serif";
-C.defaults.animation = { duration: 900, easing: 'easeOutQuart' };
+// แก้ทีละค่า ห้ามแทนทั้งออบเจ็กต์ — chart.js ใช้คีย์ของ defaults.animation (type, fn, ...) เป็นรายการตัวเลือกที่จะคัดลอก
+// ถ้าแทนทั้งก้อน แอนิเมชันสีจะไม่มี type:'color' แล้วพังด้วย "this._fn is not a function" ตอนชี้เมาส์บนกราฟ
+C.defaults.animation.duration = 900;
+C.defaults.animation.easing = 'easeOutQuart';
 
 const props = defineProps({
   type: { type: String, default: 'bar' }, labels: Array, datasets: Array, height: { type: Number, default: 260 },

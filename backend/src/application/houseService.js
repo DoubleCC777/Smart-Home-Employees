@@ -3,7 +3,8 @@ import { PLATFORM } from '../domain/roles.js';
 
 const P_STATUS = ['planning', 'selling', 'handover', 'completed'];
 const H_STATUS = ['vacant', 'reserved', 'transferred', 'occupied'];
-const H_TYPE = ['detached', 'twin', 'townhome', 'commercial', 'condo'];
+const H_TYPE = ['detached', 'twin', 'townhome', 'commercial', 'condo', 'office_floor', 'zone', 'production_line', 'warehouse', 'hotel_room', 'common_area'];
+const P_KIND = ['village', 'office', 'factory', 'hotel', 'condo']; // ประเภทสถานที่
 const str = (v, n = 200) => (v === undefined ? undefined : v === null || String(v).trim() === '' ? null : String(v).trim().slice(0, n));
 const numOrNull = (v) => (v === undefined ? undefined : v === null || v === '' ? null : Number(v));
 
@@ -12,7 +13,10 @@ function projectFields(b) {
     name: str(b.name), code: str(b.code, 20)?.toUpperCase?.() ?? str(b.code, 20), company: str(b.company), address: str(b.address, 500),
     province: str(b.province, 80), phone: str(b.phone, 40), planned_units: numOrNull(b.planned_units), status: b.status,
     lat: numOrNull(b.lat), lng: numOrNull(b.lng),
+    kind: b.kind, tax_id: str(b.tax_id, 20), contact_name: str(b.contact_name, 120), contact_email: str(b.contact_email, 160), open_hours: str(b.open_hours, 120),
   };
+  if (f.kind !== undefined && !P_KIND.includes(f.kind)) throw invalid('ประเภทสถานที่ไม่ถูกต้อง');
+  if (f.tax_id && !/^\d{13}$/.test(f.tax_id.replace(/\D/g, ''))) throw invalid('เลขผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก');
   if (f.status !== undefined && !P_STATUS.includes(f.status)) throw invalid('สถานะโครงการไม่ถูกต้อง');
   if (f.planned_units != null && !(f.planned_units >= 0 && f.planned_units < 100000)) throw invalid('จำนวนยูนิตไม่ถูกต้อง');
   if ((f.lat != null && Math.abs(f.lat) > 90) || (f.lng != null && Math.abs(f.lng) > 180)) throw invalid('พิกัดไม่ถูกต้อง');
@@ -95,8 +99,12 @@ export function createHouseService({ repos, docs, access, audit, events, energy,
     /** สร้างหลายหลังพร้อมกัน เช่น โซน A เลข 1–40 -> A-01 ... A-40 */
     async bulkCreateHouses(user, projectId, { prefix = '', from = 1, to = 10, pad = 2, zone, house_type = 'detached', area_sqm } = {}) {
       await access.requireProjectAccess(user, projectId);
-      const a = Number(from); const z = Number(to);
-      if (!(a >= 0 && z >= a && z - a < 500)) throw invalid('ช่วงเลขไม่ถูกต้อง (สูงสุด 500 หลัง)');
+      // รับเฉพาะตัวเลข 0-9 (กัน 1e2, 1.5, -3, ตัวอักษร)
+      const digits = (v) => /^\d+$/.test(String(v ?? '').trim());
+      if (![from, to, pad].every(digits)) throw invalid('ตั้งแต่เลข / ถึงเลข / จำนวนหลัก ต้องเป็นตัวเลขเท่านั้น');
+      const a = Number(from); const z = Number(to); pad = Number(pad);
+      if (!(z >= a && z - a < 500)) throw invalid('ช่วงเลขไม่ถูกต้อง (สูงสุด 500 หลัง)');
+      if (pad > 10) throw invalid('จำนวนหลักต้องไม่เกิน 10');
       const existing = new Set((await projects.listHouses(projectId)).map((h) => h.unit_no));
       let created = 0; let skipped = 0;
       for (let i = a; i <= z; i++) {
@@ -122,6 +130,25 @@ export function createHouseService({ repos, docs, access, audit, events, energy,
       await projects.removeHouse(houseId);
       await audit.log(user.id, 'house.delete', houseId);
       return { ok: true };
+    },
+    /**
+     * ส่งออกทั้งรายการ (Excel/PDF) — เรียกหลังยืนยัน PIN แล้วเท่านั้น
+     * ดึงทุกหน้าตามตัวกรอง (สูงสุด 20,000 แถว) ตามสิทธิ์ของผู้ใช้ แล้วจดประวัติว่าใครส่งออกอะไร กี่รายการ
+     */
+    async exportList(user, what, q = {}, format = 'excel') {
+      const { page, size, ...filters } = q;
+      const fetchPage = what === 'projects' ? (p) => this.searchProjects(user, { ...filters, page: p, size: 200 })
+        : what === 'houses' ? (p) => this.searchHouses(user, { ...filters, page: p, size: 200 }) : null;
+      if (!fetchPage) throw invalid('ไม่รู้จักรายการที่จะส่งออก');
+      const items = [];
+      for (let p = 1; items.length < 20000; p++) {
+        const r = await fetchPage(p);
+        items.push(...r.items);
+        if (!r.items.length || items.length >= r.total) break;
+      }
+      const fmt = format === 'pdf' ? 'pdf' : 'excel';
+      await audit.log(user.id, `export.${what}`, `${fmt}:${items.length}:${filters.kind || ''}`);
+      return { items, total: items.length };
     },
     async listHouses(user, projectId) { await access.requireProjectAccess(user, projectId); return projects.listHouses(projectId); },
     async searchHouses(user, q = {}) {

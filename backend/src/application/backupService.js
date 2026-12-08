@@ -33,7 +33,7 @@ export function readBackupFile(file, secret) {
 /** สำรองข้อมูล: PostgreSQL (ลูกค้า บ้าน ใบแจ้งหนี้ ตั้งค่า ฯลฯ) + MongoDB (เหตุการณ์ พลังงาน กล่องแจ้งเตือน) · ไม่รวมไฟล์รูป/คลิป */
 export function createBackupService({ ops, mongoBackup, config, access, audit }) {
   const dir = path.join(config.dataDir, 'backups');
-  const keep = Math.max(Number(config.backupKeep) || 14, 1);
+  const keep = Math.max(Number(config.backupKeep) || 10, 1);
   const list = () => {
     if (!fs.existsSync(dir)) return [];
     return fs.readdirSync(dir).filter((f) => NAME_RE.test(f)).sort().reverse().map((name) => {
@@ -62,6 +62,15 @@ export function createBackupService({ ops, mongoBackup, config, access, audit })
     filePath: (user, name) => { access.requireAdmin(user); return pathOf(name); },
     async download(user, name) { const p = this.filePath(user, name); await audit.log(user.id, 'backup.download', name); return p; },
     async remove(user, name) { access.requireAdmin(user); fs.rmSync(pathOf(name), { force: true }); await audit.log(user.id, 'backup.delete', name); return { ok: true }; },
+    /** สำรองทันทีถ้าไฟล์ล่าสุดเก่ากว่า maxAgeMs (หรือยังไม่มีเลย) — ใช้ตอนเริ่มระบบ */
+    async runIfOlderThan(maxAgeMs, now = new Date()) {
+      if (!config.backupAuto) return null;
+      const last = list()[0]?.at;
+      if (last && now - new Date(last) < maxAgeMs) return null;
+      const r = await create();
+      await audit.log(null, 'backup.startup', r.name);
+      return r;
+    },
     /** งานตามรอบ: วันละครั้ง หลัง 03:00 (เวลาไทย) ถ้ายังไม่มีไฟล์ของวันนี้ */
     async runScheduled(now = new Date()) {
       if (!config.backupAuto) return null;

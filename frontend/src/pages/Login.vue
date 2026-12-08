@@ -1,7 +1,8 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { api, session } from '../api.js';
+import PinPad from '../components/PinPad.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -22,10 +23,8 @@ const loading = ref(false);
 const meta = ref(null);
 
 onMounted(async () => {
-  window.addEventListener('keydown', onKey);
   try { meta.value = await api('/meta'); } catch (e) { error.value = e.message; }
 });
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
 const home = (u) => (u.platform_role === 'admin' ? '/admin' : u.platform_role === 'developer' ? '/manage/projects' : '/');
 function enter(r) { session.set(r.token, r.user); router.push(route.query.next || home(r.user)); }
@@ -66,18 +65,8 @@ function switchToPassword() {
 }
 function forgetDevice() { localStorage.removeItem(KEY); remembered.value = null; form.value = { email: '', password: '' }; pin.value = ''; error.value = ''; mode.value = 'password'; }
 
-// แป้นตัวเลข (กดบนจอหรือพิมพ์จากคีย์บอร์ดก็ได้)
-function press(d) {
-  if (loading.value || pin.value.length >= 6) return;
-  pin.value += d;
-  if (pin.value.length === 6) setTimeout(() => (mode.value === 'pin' ? submitPin() : submitSetPin()), 120);
-}
-const back = () => { pin.value = pin.value.slice(0, -1); };
-function onKey(e) {
-  if (mode.value === 'password') return;
-  if (/^[0-9]$/.test(e.key)) press(e.key);
-  else if (e.key === 'Backspace') back();
-}
+// แป้นตัวเลขอยู่ใน PinPad (กดบนจอหรือพิมพ์จากคีย์บอร์ดก็ได้) — ครบ 6 หลักแล้วส่งทันที
+const onPinComplete = () => (mode.value === 'pin' ? submitPin() : submitSetPin());
 const title = computed(() => (mode.value === 'pin' ? 'กรอก PIN' : firstPin.value ? 'ยืนยัน PIN อีกครั้ง' : 'ตั้ง PIN 6 หลัก'));
 
 function fill(a) { form.value = { email: a.email, password: a.password }; submitPassword(); }
@@ -126,16 +115,9 @@ function fill(a) { form.value = { email: a.email, password: a.password }; submit
               <template v-if="mode === 'pin'">{{ remembered?.name || remembered?.email }}</template>
               <template v-else>ใช้เข้าสู่ระบบแทนรหัสผ่านในครั้งต่อไป</template>
             </div>
-            <div class="pin-dots my-5" aria-label="PIN 6 หลัก">
-              <span v-for="i in 6" :key="i" :class="{ on: i <= pin.length }" />
-            </div>
-            <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-3 text-left">{{ error }}</v-alert>
-            <div class="pin-pad">
-              <v-btn v-for="d in ['1','2','3','4','5','6','7','8','9']" :key="d" variant="tonal" class="pin-key" :disabled="loading" @click="press(d)">{{ d }}</v-btn>
-              <span />
-              <v-btn variant="tonal" class="pin-key" :disabled="loading" @click="press('0')">0</v-btn>
-              <v-btn variant="text" class="pin-key" icon="mdi-backspace-outline" aria-label="ลบ" :disabled="loading || !pin" @click="back" />
-            </div>
+            <PinPad v-model="pin" :disabled="loading" @complete="onPinComplete">
+              <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-3 text-left">{{ error }}</v-alert>
+            </PinPad>
             <v-progress-linear v-if="loading" indeterminate rounded class="mt-4" />
           </div>
           <div class="d-flex flex-column align-center mt-4 ga-1">
@@ -152,10 +134,3 @@ function fill(a) { form.value = { email: a.email, password: a.password }; submit
   </div>
 </template>
 
-<style scoped>
-.pin-dots { display: flex; justify-content: center; gap: 14px; }
-.pin-dots span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-2); transition: background .15s, transform .15s; }
-.pin-dots span.on { background: rgb(var(--v-theme-primary)); border-color: rgb(var(--v-theme-primary)); transform: scale(1.1); }
-.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 280px; margin: 0 auto; }
-.pin-key { height: 56px !important; font-size: 1.35rem; font-weight: 600; border-radius: 16px !important; }
-</style>

@@ -9,7 +9,15 @@ import PageHead from '../components/PageHead.vue';
 
 const me = ref({ name: '', phone: '' });
 const pw = ref({ current: '', next: '', confirm: '' });
-const pinForm = ref({ password: '', pin: '' });
+const pinForm = ref({ password: '', pin: '', current: '' });
+// เปลี่ยน PIN: ยืนยันด้วย PIN เดิม 6 หลัก · ลืม PIN หรือยังไม่เคยตั้ง -> ยืนยันด้วยรหัสผ่านแทน
+const pinByPassword = ref(false);
+const digits6 = (v) => String(v || '').replace(/\D/g, '').slice(0, 6);
+// เบราว์เซอร์กรอกรหัสผ่านที่จำไว้ให้เอง: ช่องโชว์ ●●●● แต่หน้าเว็บยังไม่รู้ค่า -> อ่านค่าจริงจากช่องตอนกดปุ่ม
+// ช่องรหัสผ่านปัจจุบันล็อกไว้จนกว่าเจ้าของจะคลิกช่อง — เบราว์เซอร์จะไม่เติมรหัสที่จำไว้ให้เอง
+const typed = ref({ pinPw: false, pwCur: false, pinCur: false });
+const pinPwField = ref(null); const pwCurField = ref(null);
+const fieldValue = (r) => r.value?.$el?.querySelector('input')?.value || '';
 // PDPA
 const cons = ref(null); const myReq = ref([]); const delDlg = ref(false); const delReason = ref('');
 async function loadPrivacy() { try { [cons.value, myReq.value] = await Promise.all([get('/me/consents'), get('/me/data-requests')]); } catch { /* ไม่บล็อกหน้า */ } }
@@ -38,16 +46,29 @@ async function load() {
 }
 async function saveMe() { busy.value = 'me'; try { const u = await put('/me', { name: me.value.name, phone: me.value.phone }); session.setUser(u); toast.ok('บันทึกข้อมูลแล้ว'); } catch (e) { toast.err(e); } finally { busy.value = ''; } }
 async function savePin() {
+  const byPin = auth.user?.has_pin && !pinByPassword.value;
+  if (byPin) {
+    if (!pinOk(pinForm.value.current)) return toast.err('กรอก PIN ปัจจุบัน 6 หลัก');
+  } else {
+    if (!pinForm.value.password) pinForm.value.password = fieldValue(pinPwField);
+    if (!pinForm.value.password) return toast.err('กรอกรหัสผ่านปัจจุบันเพื่อยืนยัน');
+  }
+  if (!pinOk(pinForm.value.pin)) return toast.err('PIN ใหม่ต้องเป็นตัวเลข 6 หลัก');
+  if (byPin && pinForm.value.pin === pinForm.value.current) return toast.err('PIN ใหม่ต้องไม่ซ้ำกับ PIN เดิม');
   busy.value = 'pin';
   try {
-    await post('/me/pin', { pin: pinForm.value.pin, password: pinForm.value.password });
+    await post('/me/pin', byPin ? { pin: pinForm.value.pin, currentPin: pinForm.value.current } : { pin: pinForm.value.pin, password: pinForm.value.password });
+    pinByPassword.value = false;
     session.setUser({ has_pin: true });
     localStorage.setItem('sh-pin-user', JSON.stringify({ email: auth.user.email, name: auth.user.name }));
-    pinForm.value = { password: '', pin: '' };
+    pinForm.value = { password: '', pin: '', current: '' };
     toast.ok('ตั้ง PIN แล้ว — ครั้งต่อไปเข้าสู่ระบบด้วย PIN ได้เลย');
   } catch (e) { toast.err(e); } finally { busy.value = ''; }
 }
 async function changePw() {
+  if (!pw.value.current) pw.value.current = fieldValue(pwCurField);
+  if (!pw.value.current) return toast.err('กรอกรหัสผ่านปัจจุบัน');
+  if (pw.value.next.length < 8) return toast.err('รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัว');
   if (pw.value.next !== pw.value.confirm) return toast.err('รหัสผ่านใหม่ไม่ตรงกัน');
   busy.value = 'pw';
   try { await post('/me/password', { current: pw.value.current, next: pw.value.next }); session.setUser({ must_change_password: false }); pw.value = { current: '', next: '', confirm: '' }; toast.ok('เปลี่ยนรหัสผ่านแล้ว'); }
@@ -158,19 +179,21 @@ onBeforeUnmount(() => clearInterval(poll));
         <div class="section-title"><v-icon icon="mdi-dialpad" color="primary" />PIN เข้าสู่ระบบ {{ auth.user?.has_pin ? '(ตั้งไว้แล้ว)' : '(ยังไม่ได้ตั้ง)' }}</div>
         <div class="text-caption mb-3" style="opacity:.7">PIN 6 หลักใช้เข้าสู่ระบบครั้งต่อไปบนอุปกรณ์นี้ แทนการกรอกอีเมลและรหัสผ่าน</div>
         <div class="d-flex flex-column ga-3">
-          <v-text-field v-model="pinForm.password" label="รหัสผ่านปัจจุบัน (เพื่อยืนยัน)" type="password" autocomplete="current-password" />
-          <v-text-field v-model="pinForm.pin" label="PIN ใหม่ (ตัวเลข 6 หลัก)" inputmode="numeric" maxlength="6" :rules="[(v) => !v || pinOk(v) || 'ต้องเป็นตัวเลข 6 หลัก']" autocomplete="off" />
+          <v-text-field v-if="auth.user?.has_pin && !pinByPassword" :model-value="pinForm.current" @update:model-value="(v) => (pinForm.current = digits6(v))" label="PIN ปัจจุบัน (ตัวเลข 6 หลัก)" type="password" inputmode="numeric" maxlength="6" name="current-pin" autocomplete="new-password" :readonly="!typed.pinCur" @focus="typed.pinCur = true" />
+          <v-text-field v-else ref="pinPwField" v-model="pinForm.password" label="รหัสผ่านปัจจุบัน (เพื่อยืนยัน)" type="password" autocomplete="new-password" name="pin-confirm-password" :readonly="!typed.pinPw" @focus="typed.pinPw = true" />
+          <v-text-field :model-value="pinForm.pin" @update:model-value="(v) => (pinForm.pin = digits6(v))" label="PIN ใหม่ (ตัวเลข 6 หลัก)" type="password" inputmode="numeric" maxlength="6" name="new-pin" :rules="[(v) => !v || pinOk(v) || 'ต้องเป็นตัวเลข 6 หลัก']" autocomplete="new-password" />
         </div>
-        <v-btn class="mt-4" color="primary" variant="tonal" :loading="busy === 'pin'" :disabled="!pinForm.password || !pinOk(pinForm.pin)" @click="savePin">{{ auth.user?.has_pin ? 'เปลี่ยน PIN' : 'ตั้ง PIN' }}</v-btn>
+        <v-btn class="mt-4" color="primary" variant="tonal" :loading="busy === 'pin'" :disabled="!pinOk(pinForm.pin)" @click="savePin">{{ auth.user?.has_pin ? 'เปลี่ยน PIN' : 'ตั้ง PIN' }}</v-btn>
+        <v-btn v-if="auth.user?.has_pin" class="mt-4 ml-2" variant="text" size="small" @click="pinByPassword = !pinByPassword; pinForm.current = ''; pinForm.password = ''">{{ pinByPassword ? 'ยืนยันด้วย PIN เดิม' : 'ลืม PIN? ยืนยันด้วยรหัสผ่านแทน' }}</v-btn>
       </v-card>
       <v-card class="pa-5">
         <div class="section-title"><v-icon icon="mdi-lock-reset" color="primary" />เปลี่ยนรหัสผ่าน</div>
         <div class="d-flex flex-column ga-3">
-          <v-text-field v-model="pw.current" label="รหัสผ่านปัจจุบัน" type="password" autocomplete="current-password" />
+          <v-text-field ref="pwCurField" v-model="pw.current" label="รหัสผ่านปัจจุบัน" type="password" autocomplete="new-password" name="change-current-password" :readonly="!typed.pwCur" @focus="typed.pwCur = true" />
           <v-text-field v-model="pw.next" label="รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)" type="password" autocomplete="new-password" />
           <v-text-field v-model="pw.confirm" label="ยืนยันรหัสผ่านใหม่" type="password" autocomplete="new-password" />
         </div>
-        <v-btn class="mt-4" color="primary" variant="tonal" :loading="busy === 'pw'" :disabled="!pw.current || pw.next.length < 8" @click="changePw">เปลี่ยนรหัสผ่าน</v-btn>
+        <v-btn class="mt-4" color="primary" variant="tonal" :loading="busy === 'pw'" :disabled="pw.next.length < 8" @click="changePw">เปลี่ยนรหัสผ่าน</v-btn>
       </v-card>
     </v-col>
   </v-row>

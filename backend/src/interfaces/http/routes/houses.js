@@ -1,7 +1,7 @@
 const limit = (max) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } } });
 
 export function registerHouseRoutes(app, { services }) {
-  const { houses, invitations, geofence, notifications } = services;
+  const { houses, invitations, geofence, notifications, auth } = services;
   const a = { preHandler: app.authenticate };
 
   // โครงการ (แอดมิน / นิติบุคคล / ผู้พัฒนา)
@@ -18,6 +18,11 @@ export function registerHouseRoutes(app, { services }) {
   app.post('/projects/:id/houses/bulk', a, (req) => houses.bulkCreateHouses(req.user, req.params.id, req.body));
 
   // บ้าน (ฝั่งผู้ดูแล)
+  // ส่งออก Excel/PDF ทั้งรายการ — ต้องยืนยัน PIN ทุกครั้ง (ส่งมาทางเฮดเดอร์ X-Confirm-Pin ไม่ใส่ใน URL กันหลุดไปใน log)
+  app.post('/manage/export/:what', { ...a, ...limit(20) }, async (req) => {
+    await auth.verifyPin(req.user, req.headers['x-confirm-pin']);
+    return houses.exportList(req.user, req.params.what, req.body?.filters || {}, req.body?.format);
+  });
   app.get('/manage/houses', a, (req) => houses.searchHouses(req.user, req.query));
   app.get('/manage/houses/:id', a, (req) => houses.houseAdminDetail(req.user, req.params.id));
   app.put('/manage/houses/:id', a, (req) => houses.updateHouse(req.user, req.params.id, req.body));

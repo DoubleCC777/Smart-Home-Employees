@@ -11,6 +11,15 @@ import App from './App.vue';
 import { session } from './api.js';
 import { initialTheme } from './lib/theme.js';
 
+// ช่องวันที่ (input type=date) ทุกหน้า: คลิกตรงไหนในช่องก็เปิดปฏิทิน ไม่ต้องเล็งที่ไอคอนเล็กๆ
+document.addEventListener('click', (e) => {
+  // คลิกโดนกรอบ/ป้ายชื่อของ v-text-field ก็นับ — หา input วันที่ในกรอบเดียวกัน
+  const el = e.target instanceof HTMLInputElement ? e.target : e.target.closest?.('.v-field')?.querySelector('input[type=date]');
+  if (el instanceof HTMLInputElement && el.type === 'date' && !el.disabled && !el.readOnly) {
+    try { el.showPicker?.(); } catch { /* บางเบราว์เซอร์ไม่รองรับ — ใช้ไอคอนเดิมได้ */ }
+  }
+});
+
 const H = () => import('./pages/house/HouseLayout.vue');
 const routes = [
   { path: '/login', component: () => import('./pages/Login.vue'), meta: { public: true, bare: true } },
@@ -34,11 +43,17 @@ const routes = [
   { path: '/people', redirect: '/household' },
   { path: '/household', component: () => import('./pages/Household.vue') },
   { path: '/invoice/:id', component: () => import('./pages/InvoicePrint.vue'), meta: { bare: true } },
-  { path: '/manage/projects', component: () => import('./pages/admin/Projects.vue'), meta: { manager: true } },
+  { path: '/manage/projects', component: () => import('./pages/admin/Projects.vue'), meta: { manager: true, group: 'homes' } },
   { path: '/manage/projects/:id', component: () => import('./pages/admin/ProjectDetail.vue'), meta: { manager: true } },
   { path: '/manage/houses', component: () => import('./pages/admin/Houses.vue'), meta: { manager: true } },
   { path: '/manage/houses/:id', component: () => import('./pages/admin/HouseDetail.vue'), meta: { manager: true } },
   { path: '/manage/devices', component: () => import('./pages/admin/Devices.vue'), meta: { manager: true } },
+  // ลูกค้าธุรกิจ: ใช้หน้ารายการเดียวกับโครงการ กรองตามประเภทสถานที่ (lib/places.js) · กดเข้าไปเป็นหน้ารายละเอียดโครงการเดิม
+  { path: '/manage/companies', component: () => import('./pages/admin/Projects.vue'), meta: { manager: true, group: 'business' } },
+  { path: '/manage/hotels', component: () => import('./pages/admin/Projects.vue'), meta: { manager: true, group: 'stay' } },
+  // หน้ารายละเอียดอยู่ใต้เมนูของตัวเอง (ไม่ไปไฮไลต์เมนู "โครงการ")
+  { path: '/manage/companies/:id', component: () => import('./pages/admin/ProjectDetail.vue'), meta: { manager: true } },
+  { path: '/manage/hotels/:id', component: () => import('./pages/admin/ProjectDetail.vue'), meta: { manager: true } },
   { path: '/admin', component: () => import('./pages/admin/Overview.vue'), meta: { admin: true } },
   { path: '/admin/users', component: () => import('./pages/admin/Users.vue'), meta: { admin: true } },
   { path: '/admin/users/:id', component: () => import('./pages/admin/UserDetail.vue'), meta: { admin: true } },

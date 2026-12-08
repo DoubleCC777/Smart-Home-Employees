@@ -47,11 +47,33 @@ export function createAuthService({ users, hasher, tokens, audit }) {
       await users.touchLogin(u.id);
       return session(u);
     },
-    /** ตั้ง/เปลี่ยน PIN 6 หลัก — ต้องยืนยันด้วยรหัสผ่านทุกครั้ง */
-    async setPin(user, { pin, password } = {}) {
-      if (!PIN.test(String(pin || ''))) throw invalid('PIN ต้องเป็นตัวเลข 6 หลัก');
+    /**
+     * ยืนยันตัวตนด้วย PIN ก่อนทำรายการสำคัญ (เช่น ดาวน์โหลด/ลบไฟล์สำรอง)
+     * ใช้ PIN เดียวกับตอนเข้าสู่ระบบ และนับครั้งที่ผิดร่วมกัน — ผิดครบ MAX_PIN_FAILS ครั้งจะล็อก PIN
+     * ตอบ 400/403 ไม่ใช่ 401 เพื่อไม่ให้หน้าเว็บตีความว่าเซสชันหมดอายุแล้วเด้งออกจากระบบ
+     */
+    async verifyPin(user, pin) {
       const u = await users.findAuth(user.id);
-      if (!(await hasher.verify(String(password || ''), u.password_hash))) throw invalid('รหัสผ่านไม่ถูกต้อง');
+      if (!u?.pin_hash) throw invalid('ยังไม่ได้ตั้ง PIN — ตั้งได้ที่หน้า "บัญชีของฉัน"');
+      if ((u.pin_fails || 0) >= MAX_PIN_FAILS) throw forbidden('PIN ถูกล็อก กรุณาออกจากระบบแล้วเข้าใหม่ด้วยอีเมลและรหัสผ่าน');
+      if (!PIN.test(String(pin || ''))) throw invalid('กรอก PIN ตัวเลข 6 หลัก');
+      if (!(await hasher.verify(String(pin), u.pin_hash))) {
+        const n = await users.pinFailed(u.id);
+        if (n >= MAX_PIN_FAILS) { await audit.log(u.id, 'auth.pin.locked', u.id); throw forbidden('PIN ผิดเกินกำหนด ถูกล็อกแล้ว กรุณาเข้าสู่ระบบใหม่ด้วยอีเมลและรหัสผ่าน'); }
+        throw invalid(`PIN ไม่ถูกต้อง (เหลืออีก ${MAX_PIN_FAILS - n} ครั้ง)`);
+      }
+      if (u.pin_fails) await users.pinReset(u.id);
+      return true;
+    },
+    /** ตั้ง/เปลี่ยน PIN 6 หลัก — ต้องยืนยันด้วยรหัสผ่านทุกครั้ง */
+    async setPin(user, { pin, password, currentPin } = {}) {
+      if (!PIN.test(String(pin || ''))) throw invalid('PIN ต้องเป็นตัวเลข 6 หลัก');
+      // เปลี่ยน PIN: ยืนยันด้วย PIN เดิม (ผิดครบ 5 ครั้งล็อก) — หรือใช้รหัสผ่านแทนถ้าลืม PIN / ตั้งครั้งแรก
+      if (currentPin !== undefined && currentPin !== null && currentPin !== '') await this.verifyPin(user, currentPin);
+      else {
+        const u = await users.findAuth(user.id);
+        if (!(await hasher.verify(String(password || ''), u.password_hash))) throw invalid('รหัสผ่านไม่ถูกต้อง');
+      }
       await users.setPin(user.id, await hasher.hash(String(pin)));
       await audit.log(user.id, 'user.pin.set', user.id);
       return { ok: true };

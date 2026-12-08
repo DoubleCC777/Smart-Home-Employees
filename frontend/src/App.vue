@@ -3,6 +3,7 @@ import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router';
 import { useDisplay, useTheme } from 'vuetify';
 import { auth, session, get, post } from './api.js';
+import { avatarFor } from './lib/avatar.js';
 import { ROLE, ago, eventStyle } from './lib/format.js';
 import { toast } from './lib/toast.js';
 import { applyTheme } from './lib/theme.js';
@@ -51,8 +52,16 @@ const sections = computed(() => {
         { title: 'LINE / Push / ข้อความ', to: '/admin/notifications', color: '#8b5cf6' },
       ] }] },
       { title: 'ขั้นที่ 2–3 · ติดตั้ง', items: [
-        { title: 'โครงการ', icon: 'mdi-office-building-outline', to: '/manage/projects' },
-        { title: 'บ้านทั้งหมด', icon: 'mdi-home-group', to: '/manage/houses' },
+        // รวม "โครงการ" กับ "บ้านทั้งหมด" ไว้ในเมนูพับเดียวกัน
+        { title: 'โครงการและบ้าน', icon: 'mdi-home-city-outline', children: [
+          { title: 'โครงการ', to: '/manage/projects', color: '#3b82f6' },
+          { title: 'บ้านทั้งหมด', to: '/manage/houses', color: '#ff7a45' },
+        ] },
+        // ลูกค้าธุรกิจ: รวม "บริษัทและโรงงาน" กับ "โรงแรมและคอนโด" ไว้ในเมนูพับเดียวกัน
+        { title: 'ธุรกิจและอาคาร', icon: 'mdi-domain', children: [
+          { title: 'บริษัทและโรงงาน', to: '/manage/companies', color: '#14b8a6' },
+          { title: 'โรงแรมและคอนโด', to: '/manage/hotels', color: '#ec4899' },
+        ] },
         { title: 'อุปกรณ์ทั้งระบบ', icon: 'mdi-cctv', to: '/manage/devices', count: counts.value.offline },
       ] },
       { title: 'ขั้นที่ 4–5 · ลูกค้า', items: [
@@ -75,11 +84,20 @@ const sections = computed(() => {
 
 // แท็บด่วนด้านบน (แบบเม็ดยา)
 const tabs = computed(() => {
-  if (role.value === 'admin') return [['ภาพรวม', '/admin'], ['โครงการ', '/manage/projects'], ['บ้าน', '/manage/houses'], ['อุปกรณ์', '/manage/devices'], ['ผู้ใช้', '/admin/users'], ['การเงิน', '/admin/billing']];
+  if (role.value === 'admin') return [['ภาพรวม', '/admin'], ['โครงการ', '/manage/projects'], ['บ้าน', '/manage/houses'],
+    // ธุรกิจ = บริษัทและโรงงาน · อาคาร = โรงแรมและคอนโด (ไฮไลต์ทั้งหน้ารายการ หน้ากรองประเภท และหน้ารายละเอียดข้างใน)
+    ['ธุรกิจ', '/manage/companies'], ['อาคาร', '/manage/hotels'],
+    ['อุปกรณ์', '/manage/devices'], ['ผู้ใช้', '/admin/users'], ['การเงิน', '/admin/billing']];
   if (role.value === 'developer') return [['โครงการ', '/manage/projects'], ['บ้าน', '/manage/houses'], ['อุปกรณ์', '/manage/devices'], ['บ้านของฉัน', '/']];
   return [['บ้านของฉัน', '/'], ['แจ้งเตือน', '/inbox'], ['บัญชี', '/account']];
 });
-const tabActive = (to) => (to === '/' ? route.path === '/' || route.path.startsWith('/house/') : to === '/admin' ? route.path === to : route.path === to || route.path.startsWith(`${to}/`));
+// แท็บที่มี ?kind= (บริษัท/โรงงาน/โรงแรม/คอนโด): ต้องตรงทั้งหน้าและประเภท
+const tabActive = (to) => {
+  const [path, qs] = to.split('?');
+  if (!qs) return tabActivePath(path);
+  return tabActivePath(path) && route.query.kind === new URLSearchParams(qs).get('kind');
+};
+const tabActivePath = (to) => (to === '/' ? route.path === '/' || route.path.startsWith('/house/') : to === '/admin' ? route.path === to : route.path === to || route.path.startsWith(`${to}/`));
 const pillbar = ref(null);
 const pind = ref({ left: 0, width: 0, show: false });
 function measurePill() {
@@ -185,7 +203,7 @@ const initial = computed(() => (auth.user?.name || '?').replace(/^คุณ/, ''
             <v-menu location="bottom end" offset="10">
               <template #activator="{ props }">
                 <div v-bind="props" class="userpill">
-                  <div class="av online" style="width:34px;height:34px">{{ initial }}</div>
+                  <div class="av online" style="width:34px;height:34px"><img v-if="avatarFor(auth.user)" :src="avatarFor(auth.user)" alt="" class="av-img" /><template v-else>{{ initial }}</template></div>
                   <div v-if="mdAndUp" class="txt"><b>{{ auth.user?.name }}</b><small>{{ ROLE[role] }}</small></div>
                   <v-icon v-if="mdAndUp" icon="mdi-chevron-down" size="18" class="muted" />
                 </div>

@@ -2,6 +2,7 @@
 // แถบข้างแบบกระจก: ย่อเหลือไอคอน/ขยายเต็ม · ค้นหาเมนู (Ctrl+K) · กลุ่มเมนูย่อย · ไฮไลต์เลื่อนตามหน้า
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { avatarFor } from '../lib/avatar.js';
 
 const props = defineProps({
   sections: Array, collapsed: Boolean, mobile: Boolean, open: Boolean, dark: Boolean,
@@ -40,10 +41,20 @@ function isOpen(i) {
   return v === undefined ? childActive(i) : v;
 }
 
+// เปิดได้ทีละกลุ่ม: เปิดกลุ่มไหน กลุ่มอื่นที่เปิดค้างไว้จะพับเก็บ
+const groupTitles = () => (props.sections || []).flatMap((s) => s.items.filter((i) => i.children).map((i) => i.title));
+function openOnly(title) { groupsOpen.value = Object.fromEntries(groupTitles().map((t) => [t, t === title])); }
+// ไปหน้าในกลุ่มอื่น (เช่น กดแท็บด้านบน) -> เปิดกลุ่มนั้น พับกลุ่มอื่น
+watch(() => route.path, () => {
+  const g = (props.sections || []).flatMap((s) => s.items).find((i) => i.children && childActive(i));
+  if (g && !isOpen(g)) openOnly(g.title);
+});
+
 function go(i) {
   if (i.children) {
-    if (mini.value) { emit('update:collapsed', false); groupsOpen.value[i.title] = true; return; }
-    groupsOpen.value[i.title] = !isOpen(i); later(); return;
+    if (mini.value) { emit('update:collapsed', false); openOnly(i.title); return; }
+    if (isOpen(i)) groupsOpen.value[i.title] = false; else openOnly(i.title);
+    later(); return;
   }
   router.push(i.to);
   q.value = '';
@@ -97,7 +108,7 @@ const initial = computed(() => (props.user?.name || '?').replace(/^คุณ/, '
 
     <label class="sb-search" @click="mini && focusSearch()" @mouseenter="showTip($event, 'ค้นหาเมนู (Ctrl+K)')" @mouseleave="hideTip">
       <v-icon icon="mdi-magnify" size="18" />
-      <input ref="searchEl" v-model="q" placeholder="ค้นหาเมนู" @keydown.enter="onSearchEnter" @keydown.esc="q = ''; searchEl.blur()" />
+      <input ref="searchEl" v-model="q" type="search" name="menu-search" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" placeholder="ค้นหาเมนู" @keydown.enter="onSearchEnter" @keydown.esc="q = ''; searchEl.blur()" />
       <kbd>Ctrl K</kbd>
     </label>
 
@@ -136,7 +147,7 @@ const initial = computed(() => (props.user?.name || '?').replace(/^คุณ/, '
       <v-menu location="top start" offset="8">
         <template #activator="{ props: p }">
           <div v-bind="p" class="sb-user">
-            <div class="av online">{{ initial }}</div>
+            <div class="av online"><img v-if="avatarFor(user)" :src="avatarFor(user)" alt="" class="av-img" /><template v-else>{{ initial }}</template></div>
             <div class="txt"><b>{{ user?.name }}</b><small>{{ user?.email }}</small></div>
             <v-icon icon="mdi-unfold-more-horizontal" size="18" class="txt" style="flex:none;opacity:.5" />
           </div>

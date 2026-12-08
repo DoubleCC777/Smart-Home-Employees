@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 
 export function registerAdminRoutes(app, { services }) {
-  const { admin, billing, settings, notifications, reports, email, backup, privacy } = services;
+  const { admin, billing, settings, notifications, reports, email, backup, privacy, auth } = services;
+  // ดาวน์โหลด/ลบไฟล์สำรองต้องยืนยัน PIN — ส่งมาทางเฮดเดอร์ X-Confirm-Pin (ไม่ใส่ใน URL กันหลุดไปใน log)
+  const needPin = (req) => auth.verifyPin(req.user, req.headers['x-confirm-pin']);
   const a = { preHandler: app.authenticate };
 
   app.get('/admin/stats', a, (req) => admin.stats(req.user));
@@ -16,10 +18,11 @@ export function registerAdminRoutes(app, { services }) {
   app.get('/admin/backups', a, (req) => backup.list(req.user));
   app.post('/admin/backups', { ...a, config: { rateLimit: { max: 3, timeWindow: '1 minute' } } }, (req) => backup.createNow(req.user));
   app.get('/admin/backups/:name/download', { ...a, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    await needPin(req);
     const file = await backup.download(req.user, req.params.name);
     return reply.header('Content-Type', 'application/octet-stream').header('Content-Disposition', `attachment; filename="${req.params.name}"`).send(fs.createReadStream(file));
   });
-  app.delete('/admin/backups/:name', a, (req) => backup.remove(req.user, req.params.name));
+  app.delete('/admin/backups/:name', { ...a, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => { await needPin(req); return backup.remove(req.user, req.params.name); });
   // PDPA: คำขอข้อมูลส่วนบุคคล
   app.get('/admin/privacy/requests', a, (req) => privacy.listRequests(req.user, req.query.status));
   app.post('/admin/privacy/requests/:id', a, (req) => privacy.resolve(req.user, req.params.id, req.body));

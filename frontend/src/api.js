@@ -44,6 +44,10 @@ export const get = (path, query) => api(query ? `${path}?${qs(query)}` : path);
 export const post = (path, body) => api(path, 'POST', body || {});
 export const put = (path, body) => api(path, 'PUT', body || {});
 export const del = (path) => api(path, 'DELETE');
+/** ลบโดยแนบ PIN ยืนยัน (เฮดเดอร์ X-Confirm-Pin) — ใช้กับรายการสำคัญ เช่น ลบไฟล์สำรอง */
+export const delWithPin = (path, pin) => send(path, 'DELETE', undefined, { 'X-Confirm-Pin': pin });
+/** POST โดยแนบ PIN ยืนยัน — เช่น บันทึกแพ็กเกจ */
+export const postWithPin = (path, body, pin) => send(path, 'POST', JSON.stringify(body || {}), { 'Content-Type': 'application/json', 'X-Confirm-Pin': pin });
 
 export function qs(o) {
   return new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)])).toString();

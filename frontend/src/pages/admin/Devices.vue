@@ -9,7 +9,7 @@ import PageHead from '../../components/PageHead.vue';
 const router = useRouter();
 const projects = ref([]);
 const filters = ref({ q: '', kind: null, status: null, projectId: null });
-const t = useServerTable('/manage/devices', filters);
+const t = useServerTable('/manage/devices', filters, { size: 10 }); // เปิดหน้ามาแสดง 10 รายการเสมอ
 const ready = ref(false);
 onMounted(async () => {
   projects.value = await get('/projects');
@@ -22,16 +22,17 @@ const headers = [
 ];
 </script>
 <template>
-  <PageHead title="อุปกรณ์" sub="กล้อง มิเตอร์ อินเวอร์เตอร์ และฮับในทุกบ้าน — ตรวจสอบเครื่องที่ออฟไลน์เพื่อส่งช่างบำรุงรักษา" />
-  <v-card class="pa-4">
+  <PageHead class="tight-head" title="อุปกรณ์" sub="กล้อง มิเตอร์ อินเวอร์เตอร์ และฮับในทุกบ้าน — ตรวจสอบเครื่องที่ออฟไลน์เพื่อส่งช่างบำรุงรักษา" />
+  <v-card class="pa-4 fill-card">
     <v-row dense class="mb-1">
       <v-col cols="12" md="4"><v-text-field v-model="filters.q" prepend-inner-icon="mdi-magnify" label="ค้นหาชื่อ / Serial / รุ่น / ยูนิต" clearable density="compact" /></v-col>
       <v-col cols="6" md="3"><v-select v-model="filters.projectId" :items="projects" item-title="name" item-value="id" label="โครงการ" :clearable="isAdmin()" density="compact" /></v-col>
       <v-col cols="6" md="3"><v-select v-model="filters.kind" :items="Object.entries(DEVICE).map(([k, v]) => ({ title: v[0], value: k }))" label="ชนิด" clearable density="compact" /></v-col>
       <v-col cols="6" md="2"><v-select v-model="filters.status" :items="[{ title: 'ออนไลน์', value: 'online' }, { title: 'ออฟไลน์', value: 'offline' }]" label="สถานะ" clearable density="compact" /></v-col>
     </v-row>
-    <v-data-table-server v-if="ready" class="clickable-rows" :headers="headers" :items="t.items.value" :items-length="t.total.value" :loading="t.loading.value"
-      :items-per-page="t.options.value.itemsPerPage" @update:options="t.load" @click:row="(e, { item }) => router.push(`/manage/houses/${item.house_id}`)">
+    <v-data-table-server v-if="ready" style="--big-table-offset: 385px" :class="['clickable-rows big-table', 'fit-screen']"
+      :headers="headers" :items="t.items.value" :items-length="t.total.value" :loading="t.loading.value"
+      :items-per-page="t.options.value.itemsPerPage" :page="t.options.value.page" :items-per-page-options="[10, 20, 50, 100]" @update:options="t.load" @click:row="(e, { item }) => router.push(`/manage/houses/${item.house_id}`)">
       <template #item.name="{ item }"><div class="d-flex align-center ga-2 py-2"><v-icon :icon="DEVICE[item.kind][1]" color="primary" /><div><div class="font-weight-bold">{{ item.name }}</div><div class="text-caption" style="opacity:.6">{{ item.location || DEVICE[item.kind][0] }}</div></div></div></template>
       <template #item.unit_no="{ item }"><div>{{ item.unit_no }}</div><div class="text-caption" style="opacity:.6">{{ item.project }}</div></template>
       <template #item.model="{ item }"><div>{{ item.model || '-' }}</div><div class="text-caption" style="opacity:.6">{{ item.serial }}</div></template>
@@ -40,3 +41,7 @@ const headers = [
     </v-data-table-server>
   </v-card>
 </template>
+<style scoped>
+.tight-head { margin-bottom: 10px !important; }
+.fill-card { margin-bottom: -24px; }
+</style>

@@ -27,7 +27,7 @@ export const dayLabel = (d) => {
 export const ROLE = { admin: 'แอดมิน', developer: 'นิติบุคคล / ผู้พัฒนา', user: 'ผู้ใช้ทั่วไป' };
 export const HOUSE_ROLE = { owner: 'เจ้าของบ้าน', member: 'ลูกบ้าน', guest: 'ผู้เข้าชั่วคราว', manager: 'ผู้ดูแลโครงการ' };
 export const HOUSE_STATUS = { vacant: ['ว่าง', 'grey'], reserved: ['จองแล้ว', 'info'], transferred: ['โอนแล้ว', 'secondary'], occupied: ['เข้าอยู่แล้ว', 'success'] };
-export const HOUSE_TYPE = { detached: 'บ้านเดี่ยว', twin: 'บ้านแฝด', townhome: 'ทาวน์โฮม', commercial: 'อาคารพาณิชย์', condo: 'คอนโด' };
+export const HOUSE_TYPE = { detached: 'บ้านเดี่ยว', twin: 'บ้านแฝด', townhome: 'ทาวน์โฮม', commercial: 'อาคารพาณิชย์', condo: 'ห้องชุด', office_floor: 'ชั้นสำนักงาน', zone: 'โซน', production_line: 'ไลน์ผลิต', warehouse: 'คลังสินค้า', hotel_room: 'ห้องพัก', common_area: 'พื้นที่ส่วนกลาง' };
 export const PROJECT_STATUS = { planning: ['วางแผน', 'grey'], selling: ['กำลังขาย', 'info'], handover: ['กำลังส่งมอบ', 'warning'], completed: ['ปิดโครงการ', 'success'] };
 export const SUB_STATUS = { trial: ['ทดลองใช้', 'info'], active: ['ใช้งาน', 'success'], expired: ['หมดอายุ', 'error'], cancelled: ['ยกเลิก', 'grey'] };
 export const INV_STATUS = { issued: ['รอชำระ', 'warning'], paid: ['ชำระแล้ว', 'success'], overdue: ['ค้างชำระ', 'error'], void: ['ยกเลิก', 'grey'] };

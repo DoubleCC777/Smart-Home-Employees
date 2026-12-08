@@ -9,6 +9,7 @@ import { createOpsRepositories } from '../src/infrastructure/postgres/opsReposit
 import { openDocumentStore } from '../src/infrastructure/mongo/connection.js';
 import { createMongoBackup } from '../src/infrastructure/mongo/backup.js';
 import { readBackupFile } from '../src/application/backupService.js';
+import { acquireDataLock } from '../src/infrastructure/instanceLock.js';
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
@@ -21,6 +22,11 @@ const tables = Object.keys(data.postgres || {});
 console.log(`ไฟล์สำรองเมื่อ ${data.createdAt} · PostgreSQL ${tables.length} ตาราง · MongoDB ${data.mongo ? Object.keys(data.mongo).length : 0} คอลเลกชัน`);
 if (!args.includes('--yes')) { console.log('\nนี่จะ "แทนที่" ข้อมูลปัจจุบันทั้งหมด — เติม --yes เพื่อยืนยัน'); process.exit(0); }
 
+const lock = acquireDataLock(config.dataDir, "restore");
+if (!lock.ok) {
+  console.error(`ฐานข้อมูลถูกใช้อยู่โดยโปรเซส ${lock.holder.pid} (${lock.holder.what || "backend"}) — ปิด backend / npm run dev ก่อน แล้วค่อยรันคำสั่งนี้`);
+  process.exit(1);
+}
 const pg = await openPostgres(config);
 const ops = createOpsRepositories(pg);
 try {

@@ -1,33 +1,66 @@
 <script setup>
-// แผนที่ OpenStreetMap: คลิกเพื่อปักหมุดบ้าน แสดงวงรัศมี Geofence และตำแหน่งสมาชิก
+// แผนที่ OpenStreetMap: คลิกเพื่อปักหมุด (ลากหมุดเพื่อขยับได้) แสดงวงรัศมี Geofence และตำแหน่งสมาชิก
+// radius = 0 = ไม่แสดงวงรัศมี (เช่น ตำแหน่งโครงการ)
+// locked = แผนที่ดูอย่างเดียว: ลาก/ซูม/คลิกไม่ได้ (ใช้เป็นภาพตัวอย่างตำแหน่ง)
 import { onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-const props = defineProps({ lat: Number, lng: Number, radius: { type: Number, default: 150 }, editable: Boolean, height: { type: Number, default: 380 }, markers: { type: Array, default: () => [] } });
+const props = defineProps({
+  lat: Number, lng: Number,
+  radius: { type: Number, default: 150 },
+  editable: Boolean,
+  locked: Boolean,
+  height: { type: Number, default: 380 },
+  markers: { type: Array, default: () => [] },
+});
 const emit = defineEmits(['pick']);
 const el = ref(null);
-let map; let pin; let circle; let layer;
+let map; let pin; let circle; let layer; let resizeObs;
 
 const pinIcon = L.divIcon({ className: '', html: '<div class="map-pin"><i class="mdi mdi-home"></i></div>', iconSize: [34, 34], iconAnchor: [17, 34] });
+const round6 = (n) => +Number(n).toFixed(6);
+const canEdit = () => props.editable && !props.locked;
+const pick = (lat, lng) => emit('pick', { lat: round6(lat), lng: round6(lng) });
+
 function draw() {
-  if (!map || props.lat == null) return;
-  const ll = [props.lat, props.lng];
-  if (!pin) pin = L.marker(ll, { icon: pinIcon }).addTo(map); else pin.setLatLng(ll);
-  if (!circle) circle = L.circle(ll, { radius: props.radius, color: '#ff6a3d', weight: 2, fillOpacity: 0.12 }).addTo(map);
-  else { circle.setLatLng(ll); circle.setRadius(props.radius); }
+  if (!map) return;
+  if (props.lat == null || props.lng == null) { // ไม่มีตำแหน่ง: เอาหมุดออก
+    pin?.remove(); pin = null; circle?.remove(); circle = null;
+  } else {
+    const ll = [props.lat, props.lng];
+    if (!pin) {
+      pin = L.marker(ll, { icon: pinIcon, draggable: canEdit(), interactive: !props.locked }).addTo(map);
+      pin.on('dragend', () => { const p = pin.getLatLng(); pick(p.lat, p.lng); });
+    } else pin.setLatLng(ll);
+    if (props.radius > 0) {
+      if (!circle) circle = L.circle(ll, { radius: props.radius, color: '#ff6a3d', weight: 2, fillOpacity: 0.12, interactive: !props.locked }).addTo(map);
+      else { circle.setLatLng(ll); circle.setRadius(props.radius); }
+    } else { circle?.remove(); circle = null; }
+  }
   layer.clearLayers();
   for (const m of props.markers) L.circleMarker([m.lat, m.lng], { radius: 7, color: '#6cb6ff', fillOpacity: 0.9 }).bindTooltip(m.label).addTo(layer);
 }
+
 onMounted(() => {
   const c = props.lat != null ? [props.lat, props.lng] : [13.7563, 100.5018];
-  map = L.map(el.value, { zoomControl: true }).setView(c, props.lat != null ? 16 : 11);
+  const lockOpts = props.locked
+    ? { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, tap: false }
+    : { zoomControl: true };
+  map = L.map(el.value, lockOpts).setView(c, props.lat != null ? 16 : 11);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
   layer = L.layerGroup().addTo(map);
-  if (props.editable) map.on('click', (e) => emit('pick', { lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6) }));
+  if (canEdit()) map.on('click', (e) => pick(e.latlng.lat, e.latlng.lng));
   draw();
+  // อยู่ใน dialog/แท็บที่ขนาดเปลี่ยนตอนเปิด: ให้ Leaflet คำนวณขนาดใหม่ ไม่งั้นแผนที่จะแสดงไม่เต็มกรอบ
+  resizeObs = new ResizeObserver(() => map?.invalidateSize());
+  resizeObs.observe(el.value);
 });
-watch(() => [props.lat, props.lng, props.radius, props.markers], () => { draw(); if (props.lat != null && map) map.panTo([props.lat, props.lng]); }, { deep: true });
-onBeforeUnmount(() => map?.remove());
+watch(() => [props.lat, props.lng, props.radius, props.markers], () => {
+  draw();
+  if (props.lat != null && map) props.locked ? map.setView([props.lat, props.lng], 16) : map.panTo([props.lat, props.lng]);
+}, { deep: true });
+onBeforeUnmount(() => { resizeObs?.disconnect(); map?.remove(); });
 </script>
+
 <template><div ref="el" :style="{ height: `${height}px`, borderRadius: '14px', overflow: 'hidden', zIndex: 0 }" /></template>

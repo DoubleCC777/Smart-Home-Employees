@@ -41,7 +41,7 @@ export const config = Object.freeze({
   mediaMaxMb: num('MEDIA_MAX_MB', 200),
   mediaDefaultDays: num('MEDIA_RETENTION_DAYS', 30),
   backupAuto: env.BACKUP_AUTO !== '0',
-  backupKeep: num('BACKUP_KEEP', 14),
+  backupKeep: num('BACKUP_KEEP', 10), // เก็บไฟล์สำรองล่าสุด 10 ไฟล์ เกินนี้ลบไฟล์เก่าทิ้งอัตโนมัติ
   backupKey: env.BACKUP_KEY || '',
   sessionHours: num('SESSION_HOURS', 24),
   corsOrigins: (env.CORS_ORIGINS || '').split(',').map((x) => x.trim()).filter(Boolean),

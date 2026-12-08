@@ -1,5 +1,5 @@
 export function registerOperationRoutes(app, { services }) {
-  const { devices, rules, billing, energy } = services;
+  const { devices, rules, billing, energy, auth } = services;
   const a = { preHandler: app.authenticate };
 
   // อุปกรณ์ / กล้อง
@@ -23,7 +23,11 @@ export function registerOperationRoutes(app, { services }) {
 
   // แพ็กเกจ การสมัคร ใบแจ้งหนี้
   app.get('/packages', a, () => billing.packages());
-  app.post('/packages', a, (req) => billing.upsertPackage(req.user, req.body));
+  // เพิ่ม/แก้แพ็กเกจ (ราคา สิทธิ์) ต้องยืนยัน PIN ทางเฮดเดอร์ X-Confirm-Pin
+  app.post('/packages', { ...a, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    await auth.verifyPin(req.user, req.headers['x-confirm-pin']);
+    return billing.upsertPackage(req.user, req.body);
+  });
   app.get('/houses/:id/subscription', a, (req) => billing.subscription(req.user, req.params.id));
   app.put('/houses/:id/subscription', a, (req) => billing.setSubscription(req.user, req.params.id, req.body));
   app.get('/houses/:id/invoices', a, (req) => billing.houseInvoices(req.user, req.params.id));

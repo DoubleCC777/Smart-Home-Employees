@@ -75,6 +75,7 @@ export function createPostgresRepositories(db) {
     setStatus: (id, status) => q('UPDATE users SET status=$1 WHERE id=$2', [status, id]),
     setPin: (id, hash) => q('UPDATE users SET pin_hash=$1, pin_fails=0 WHERE id=$2', [hash, id]),
     /** นับ PIN ผิดแบบอะตอมมิก คืนจำนวนครั้งที่ผิดสะสม */
+    pinReset: (id) => q('UPDATE users SET pin_fails=0 WHERE id=$1', [id]),
     pinFailed: async (id) => (await one(q('UPDATE users SET pin_fails=pin_fails+1 WHERE id=$1 RETURNING pin_fails', [id])))?.pin_fails ?? 0,
     touchLogin: (id) => q('UPDATE users SET last_login_at=now(), pin_fails=0, login_fails=0, locked_until=NULL WHERE id=$1', [id]),
     housesOf: (id) => many(q(`SELECT h.id, h.unit_no, p.name AS project, m.role, m.status FROM memberships m
@@ -83,7 +84,7 @@ export function createPostgresRepositories(db) {
   };
 
   // ---------------------------------------------------------------- โครงการและบ้าน
-  const PROJECT_FIELDS = ['name', 'code', 'company', 'address', 'province', 'phone', 'planned_units', 'status', 'lat', 'lng'];
+  const PROJECT_FIELDS = ['name', 'code', 'company', 'address', 'province', 'phone', 'planned_units', 'status', 'lat', 'lng', 'kind', 'tax_id', 'contact_name', 'contact_email', 'open_hours'];
   const HOUSE_FIELDS = ['unit_no', 'house_no', 'zone', 'house_type', 'area_sqm', 'status', 'meter_no', 'tariff', 'solar_kwp', 'note'];
   const managesSql = `(p.created_by = ? OR EXISTS (SELECT 1 FROM project_staff s WHERE s.project_id=p.id AND s.user_id=?))`;
 
@@ -98,10 +99,12 @@ export function createPostgresRepositories(db) {
     list: (managerId) => many(managerId
       ? q(`SELECT p.* FROM projects p WHERE ${managesSql.replace('?', '$1').replace('?', '$1')} ORDER BY p.created_at`, [managerId])
       : q('SELECT * FROM projects ORDER BY created_at')),
-    search({ q: text, status, managerId, page, size }) {
+    search({ q: text, status, kind, managerId, page, size }) {
       const b = builder();
       if (text) { const v = like(text); b.add('(p.name ILIKE ? OR coalesce(p.code,\'\') ILIKE ? OR coalesce(p.province,\'\') ILIKE ? OR coalesce(p.company,\'\') ILIKE ?)', v, v, v, v); }
       if (status) b.add('p.status = ?', status);
+      // kind: ประเภทเดียว หรือหลายประเภทคั่นด้วยจุลภาค เช่น office,factory
+      if (kind) b.add('p.kind = ANY(?::text[])', String(kind).split(',').map((s) => s.trim()).filter(Boolean));
       if (managerId) b.add(managesSql, managerId, managerId);
       return paged(`SELECT p.*, u.name AS created_by_name,
           (SELECT count(*) FROM houses h WHERE h.project_id=p.id)::int AS houses,
