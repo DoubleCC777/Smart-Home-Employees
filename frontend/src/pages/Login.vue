@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { api, session } from '../api.js';
 import PinPad from '../components/PinPad.vue';
@@ -22,19 +22,45 @@ const error = ref('');
 const loading = ref(false);
 const meta = ref(null);
 
+// เบราว์เซอร์ชอบกรอกอีเมล/รหัสที่บันทึกไว้ให้เองตอนเปิดหน้า → ล้างทิ้ง (ถ้าผู้ใช้ยังไม่ได้แตะหน้าเว็บ)
+// ส่วนตอนคลิกช่อง เบราว์เซอร์จะขึ้นรายการที่บันทึกไว้ให้เลือกตามปกติ — เลือกแล้วไม่ถูกล้าง
+let touched = false;
+const markTouched = () => { touched = true; };
+function onAutofill(e) {
+  if (e.animationName !== 'sh-autofill') return;
+  const el = e.target;
+  if (touched) { setTimeout(() => { if (el.name === 'email' && el.value) form.value.email = el.value; if (el.name === 'password' && el.value) form.value.password = el.value; }, 0); return; }
+  if (el?.closest?.('.login-form')) { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); }
+}
 onMounted(async () => {
+  document.addEventListener('animationstart', onAutofill, true);
+  for (const t of ['pointerdown', 'keydown']) window.addEventListener(t, markTouched, { capture: true, once: true });
   try { meta.value = await api('/meta'); } catch (e) { error.value = e.message; }
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('animationstart', onAutofill, true);
+  for (const t of ['pointerdown', 'keydown']) window.removeEventListener(t, markTouched, { capture: true });
 });
 
 const home = (u) => (u.platform_role === 'admin' ? '/admin' : u.platform_role === 'developer' ? '/manage/projects' : '/');
 function enter(r) { session.set(r.token, r.user); router.push(route.query.next || home(r.user)); }
 
-async function submitPassword() {
+let lastPw = ''; // รหัสผ่านที่เพิ่งใช้เข้า — ใช้ยืนยันตอนตั้ง PIN
+// ค่าที่เบราว์เซอร์กรอกให้ (เลือกจากรหัสที่บันทึกไว้) บางทียังไม่เข้าตัวแปรของหน้า → อ่านจากช่องจริงด้วย
+const fromField = (name) => document.querySelector('.login-form input[name="' + name + '"]')?.value || '';
+async function submitPassword(cred) {
+  if (!cred) {
+    form.value = { email: form.value.email || fromField('email'), password: form.value.password || fromField('password') };
+    cred = form.value;
+  }
+  if (!cred.email || !cred.password) { error.value = 'กรอกอีเมลและรหัสผ่าน'; return; }
   error.value = ''; loading.value = true;
   try {
-    const r = await api('/auth/login', 'POST', form.value);
+    const r = await api('/auth/login', 'POST', cred); lastPw = cred.password;
     session.set(r.token, r.user); // ต้องมี token ก่อนเรียกตั้ง PIN
-    pending.value = r; pin.value = ''; firstPin.value = ''; mode.value = 'setpin';
+    pending.value = r; pin.value = ''; firstPin.value = '';
+    // มี PIN แล้ว → ต้องกรอก PIN ให้ถูกก่อนเข้า (ตรวจกับเซิร์ฟเวอร์) · ยังไม่มี → ตั้ง PIN
+    if (r.user.has_pin) { session.clear(); mode.value = 'verify'; } else mode.value = 'setpin';
   } catch (e) { error.value = e.message; session.clear(); } finally { loading.value = false; }
 }
 async function submitPin() {
@@ -47,15 +73,29 @@ async function submitPin() {
   } finally { loading.value = false; }
 }
 async function submitSetPin() {
-  if (!firstPin.value) { firstPin.value = pin.value; pin.value = ''; return; }
-  if (firstPin.value !== pin.value) { error.value = 'PIN ทั้งสองครั้งไม่ตรงกัน ลองใหม่'; firstPin.value = ''; pin.value = ''; return; }
+  // กรอกครั้งเดียวพอ (ลืม PIN ก็เข้าด้วยรหัสผ่านแล้วตั้งใหม่ได้)
   error.value = ''; loading.value = true;
   try {
-    await api('/me/pin', 'POST', { pin: pin.value, password: form.value.password });
-    localStorage.setItem(KEY, JSON.stringify({ email: pending.value.user.email, name: pending.value.user.name }));
+    await api('/me/pin', 'POST', { pin: pin.value, password: lastPw });
+    remember(pending.value.user);
     enter(pending.value);
   } catch (e) { error.value = e.message; firstPin.value = ''; pin.value = ''; } finally { loading.value = false; }
 }
+function remember(u) { localStorage.setItem(KEY, JSON.stringify({ email: u.email, name: u.name })); }
+// ตรวจ PIN เดิมหลังเข้าด้วยรหัสผ่าน — ผิดแจ้งทันที (ผิดครบกำหนดถูกล็อก ต้องเข้าด้วยรหัสผ่านใหม่)
+async function submitVerify() {
+  error.value = ''; loading.value = true;
+  try {
+    const r = await api('/auth/pin-login', 'POST', { email: pending.value.user.email, pin: pin.value });
+    remember(r.user); enter(r);
+  } catch (e) {
+    const msg = e.message; pin.value = '';
+    if (e.status === 403) { mode.value = 'password'; form.value.password = ''; }
+    error.value = msg;
+  } finally { loading.value = false; }
+}
+// ลืม PIN → ตั้งใหม่ได้เลย เพราะเพิ่งยืนยันรหัสผ่านมาแล้ว
+function resetPin() { session.set(pending.value.token, pending.value.user); pin.value = ''; error.value = ''; mode.value = 'setpin'; }
 const skipPin = () => enter(pending.value);
 
 function switchToPassword() {
@@ -66,10 +106,11 @@ function switchToPassword() {
 function forgetDevice() { localStorage.removeItem(KEY); remembered.value = null; form.value = { email: '', password: '' }; pin.value = ''; error.value = ''; mode.value = 'password'; }
 
 // แป้นตัวเลขอยู่ใน PinPad (กดบนจอหรือพิมพ์จากคีย์บอร์ดก็ได้) — ครบ 6 หลักแล้วส่งทันที
-const onPinComplete = () => (mode.value === 'pin' ? submitPin() : submitSetPin());
-const title = computed(() => (mode.value === 'pin' ? 'กรอก PIN' : firstPin.value ? 'ยืนยัน PIN อีกครั้ง' : 'ตั้ง PIN 6 หลัก'));
+const onPinComplete = () => (mode.value === 'pin' ? submitPin() : mode.value === 'verify' ? submitVerify() : submitSetPin());
+const title = computed(() => (mode.value !== 'setpin' ? 'กรอก PIN' : 'ตั้ง PIN 6 หลัก'));
 
-function fill(a) { form.value = { email: a.email, password: a.password }; submitPassword(); }
+// บัญชีเดโม: เข้าระบบเลยโดยไม่เอาอีเมล/รหัสผ่านไปแสดงในช่อง
+function fill(a) { submitPassword({ email: a.email, password: a.password }); }
 </script>
 
 <template>
@@ -91,11 +132,11 @@ function fill(a) { form.value = { email: a.email, password: a.password }; submit
           <div class="text-h6 font-weight-bold mb-1">เข้าสู่ระบบ</div>
           <div class="text-caption mb-5" style="opacity:.65">ครั้งแรกใช้อีเมลและรหัสผ่าน จากนั้นจะให้ตั้ง PIN 6 หลักไว้ใช้เข้าครั้งต่อไป</div>
           <div class="d-flex flex-column ga-3">
-            <v-text-field v-model="form.email" label="อีเมล" type="email" prepend-inner-icon="mdi-email" autocomplete="username" />
-            <v-text-field v-model="form.password" label="รหัสผ่าน" type="password" prepend-inner-icon="mdi-lock" autocomplete="current-password" @keyup.enter="submitPassword" />
+            <v-text-field v-model="form.email" persistent-placeholder label="อีเมล" type="email" prepend-inner-icon="mdi-email" name="email" autocomplete="username" />
+            <v-text-field v-model="form.password" persistent-placeholder label="รหัสผ่าน" type="password" prepend-inner-icon="mdi-lock" name="password" autocomplete="current-password" @keyup.enter="submitPassword()" />
           </div>
           <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mt-3">{{ error }}</v-alert>
-          <v-btn block size="large" color="primary" variant="elevated" class="mt-4" :loading="loading" :disabled="!form.email || !form.password" @click="submitPassword">เข้าสู่ระบบ</v-btn>
+          <v-btn block size="large" color="primary" variant="elevated" class="mt-4" :loading="loading" @click="submitPassword()">เข้าสู่ระบบ</v-btn>
           <v-btn v-if="remembered" block variant="text" class="mt-2" @click="mode = 'pin'; error = ''">กลับไปใช้ PIN</v-btn>
 
           <div v-if="meta && (meta.demoAdmin || meta.demoAccounts?.length)" class="mt-6">
@@ -113,6 +154,7 @@ function fill(a) { form.value = { email: a.email, password: a.password }; submit
             <div class="text-h6 font-weight-bold">{{ title }}</div>
             <div class="text-caption mt-1" style="opacity:.7">
               <template v-if="mode === 'pin'">{{ remembered?.name || remembered?.email }}</template>
+              <template v-else-if="mode === 'verify'">{{ pending?.user?.name || pending?.user?.email }} — กรอก PIN 6 หลักของคุณ</template>
               <template v-else>ใช้เข้าสู่ระบบแทนรหัสผ่านในครั้งต่อไป</template>
             </div>
             <PinPad v-model="pin" :disabled="loading" @complete="onPinComplete">
@@ -124,6 +166,10 @@ function fill(a) { form.value = { email: a.email, password: a.password }; submit
             <template v-if="mode === 'pin'">
               <v-btn variant="text" size="small" @click="switchToPassword()">ลืม PIN / ใช้รหัสผ่านแทน</v-btn>
               <v-btn variant="text" size="small" style="opacity:.7" @click="forgetDevice">ไม่ใช่คุณ? เปลี่ยนบัญชี</v-btn>
+            </template>
+            <template v-else-if="mode === 'verify'">
+              <v-btn variant="text" size="small" @click="resetPin">ลืม PIN? ตั้ง PIN ใหม่</v-btn>
+              <v-btn variant="text" size="small" style="opacity:.7" @click="mode = 'password'; error = ''">กลับ</v-btn>
             </template>
             <v-btn v-else variant="text" size="small" style="opacity:.7" @click="skipPin">ข้ามไปก่อน (ครั้งต่อไปต้องใช้รหัสผ่าน)</v-btn>
           </div>

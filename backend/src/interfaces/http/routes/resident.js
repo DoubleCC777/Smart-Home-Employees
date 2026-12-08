@@ -105,6 +105,8 @@ export function registerResidentRoutes(app, { services }) {
   // ---- หลังบ้าน: คำขอเปิดใช้งานของลูกบ้าน (แอดมิน / นิติบุคคลของโครงการ)
   app.get('/manage/resident-activations', a, (req) => residentAuth.listActivations(req.user, req.query));
   app.get('/manage/resident-activations/pending', a, (req) => residentAuth.pendingActivations(req.user));
-  app.post('/manage/resident-activations/:id/approve', { ...a, ...limit(30) }, (req) => residentAuth.approveActivation(req.user, req.params.id, req.body));
-  app.post('/manage/resident-activations/:id/reject', a, (req) => residentAuth.rejectActivation(req.user, req.params.id, req.body));
+  // อนุมัติ / ไม่อนุมัติ ต้องยืนยัน PIN ของเจ้าหน้าที่ (เฮดเดอร์ X-Confirm-Pin) — ตรวจ PIN ก่อนตรวจรหัส 4 หลัก
+  const needPin = (req) => auth.verifyPin(req.user, req.headers['x-confirm-pin']);
+  app.post('/manage/resident-activations/:id/approve', { ...a, ...limit(30) }, async (req) => { await needPin(req); return residentAuth.approveActivation(req.user, req.params.id, req.body); });
+  app.post('/manage/resident-activations/:id/reject', { ...a, ...limit(30) }, async (req) => { await needPin(req); return residentAuth.rejectActivation(req.user, req.params.id, req.body); });
 }

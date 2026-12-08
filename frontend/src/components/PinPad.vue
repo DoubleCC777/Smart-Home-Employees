@@ -2,6 +2,7 @@
 // แป้นกรอก PIN 6 หลัก (จุดแสดงจำนวนหลัก + ปุ่มตัวเลข) — ใช้ร่วมกันระหว่างหน้าเข้าสู่ระบบและการยืนยันสิทธิ์ด้วย PIN
 // กดบนจอหรือพิมพ์ตัวเลข/Backspace จากคีย์บอร์ดก็ได้ · ครบ 6 หลักจะส่ง event "complete"
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { keyDigit } from '../lib/pinDigits.js';
 
 const pin = defineModel({ type: String, default: '' });
 const props = defineProps({ disabled: Boolean, length: { type: Number, default: 6 } });
@@ -21,7 +22,8 @@ function press(d) {
 const back = () => { if (props.disabled) return; buf.value = buf.value.slice(0, -1); pin.value = buf.value; };
 function onKey(e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (/^[0-9]$/.test(e.key)) { e.preventDefault(); press(e.key); } else if (e.key === 'Backspace') { e.preventDefault(); back(); }
+  const d = keyDigit(e); // ดูตำแหน่งปุ่ม — กดได้แม้คีย์บอร์ดเป็นภาษาไทย
+  if (d) { e.preventDefault(); press(d); } else if (e.key === 'Backspace') { e.preventDefault(); back(); }
 }
 onMounted(() => window.addEventListener('keydown', onKey));
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey));

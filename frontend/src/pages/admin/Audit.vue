@@ -164,13 +164,14 @@ const headers = [
     title="Audit log"
     sub="บันทึกการกระทำสำคัญทุกอย่างในระบบ (ตรวจสอบย้อนหลัง/PDPA)"
   />
-  <v-card class="pa-4 fill-card">
+  <v-card v-fit-rows class="pa-4 fill-card">
     <v-row dense class="mb-1">
       <v-col cols="12" md
         ><v-text-field
           v-model="filters.q"
           prepend-inner-icon="mdi-magnify"
           label="ค้นหาผู้ทำรายการ / หมายเหตุ"
+          hide-details
           clearable
           density="compact"
       /></v-col>

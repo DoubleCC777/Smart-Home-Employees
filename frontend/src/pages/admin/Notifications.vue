@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed } from "vue";
+import { ref, onMounted, onBeforeUnmount, computed, watch, nextTick } from "vue";
 import { get, put, post } from "../../api.js";
 import { dateTime, eventStyle, CHANNEL, SEVERITY } from "../../lib/format.js";
 import { toast } from "../../lib/toast.js";
@@ -87,6 +87,30 @@ const copy = async (t) => {
   toast.ok("คัดลอกแล้ว");
 };
 onMounted(load);
+
+// บันทึกการส่ง: วัดที่ว่างจริงบนจอ แล้วตั้งความสูงแถวให้ 10 แถว + ปุ่มเปลี่ยนหน้า เต็มจอพอดีทุกขนาดจอ
+const logCard = ref(null);
+function fitLog() {
+  const el = logCard.value?.$el; if (!el) return;
+  if (!el.querySelector('.log-fit tbody')) return; // เลือกแสดงเกิน 10 แถว = เลื่อนดูในตารางตามปกติ
+  const n = el.querySelectorAll('tbody tr').length || 1;
+  const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  if (!el.offsetParent) return;
+  // ตั้งแถวสูงไว้ก่อน (การ์ดล้นจอแน่นอน) แล้ววัดว่าขอบล่างการ์ดเกินจุดที่ต้องการ (เหนือขอบจอ 16) เท่าไร หักออกเฉลี่ยทุกแถว -> พอดีจอเป๊ะ
+  let row = 80;
+  el.style.setProperty('--log-row', `${row}px`);
+  const over = (el.getBoundingClientRect().bottom + window.scrollY - window.innerHeight) / z + 16;
+  row = Math.max(28, Math.min(64, Math.floor(row - over / n)));
+  el.style.setProperty('--log-row', `${row}px`);
+}
+// วัดซ้ำหลังภาพเลื่อนเปลี่ยนแท็บจบ (ระหว่างเลื่อน ความสูงหน้ายังไม่นิ่ง)
+const refit = () => nextTick(() => { setTimeout(fitLog, 60); setTimeout(fitLog, 450); });
+watch([tab, () => log.items.value], refit);
+// วัดใหม่ทุกครั้งที่ขนาดการ์ด/หน้าเปลี่ยน (เปลี่ยนแท็บ โหลดข้อมูล ย่อขยายหน้าต่าง) — ค่าเดิมซ้ำจะหยุดเอง ไม่วนไม่รู้จบ
+let ro;
+onMounted(() => { window.addEventListener('resize', refit); ro = new ResizeObserver(() => requestAnimationFrame(fitLog)); });
+watch(logCard, (c, old) => { if (old?.$el) ro?.unobserve(old.$el); if (c?.$el) ro?.observe(c.$el); });
+onBeforeUnmount(() => { window.removeEventListener('resize', refit); ro?.disconnect(); });
 const logHeaders = [
   { title: "เวลา", key: "at", sortable: false },
   { title: "ผู้รับ", key: "user", sortable: false },
@@ -100,7 +124,7 @@ const logHeaders = [
     title="ระบบแจ้งเตือน"
     sub="ตั้งค่า LINE Official Account และ Web Push · แก้ข้อความแจ้งเตือน · ตรวจผลการส่ง"
   />
-  <v-row v-if="stats">
+  <v-row v-if="stats" class="stats-compact">
     <v-col
       v-for="(v, k) in {
         inapp: stats.last7d.inapp,
@@ -130,172 +154,84 @@ const logHeaders = [
         color="#3ddc97"
     /></v-col>
   </v-row>
-  <v-tabs v-model="tab" color="primary" class="my-3"
-    ><v-tab value="channels">ช่องทาง</v-tab
-    ><v-tab value="templates">ข้อความแจ้งเตือน</v-tab
-    ><v-tab value="log">บันทึกการส่ง</v-tab></v-tabs
-  >
+  <!-- แถวแท็บ · แท็บบันทึกการส่งมีตัวกรองอยู่แถวเดียวกัน (ประหยัดความสูง ให้ตารางอยู่ในจอเดียว) -->
+  <div class="d-flex align-center flex-wrap ga-3 my-2">
+    <v-tabs v-model="tab" color="primary" class="flex-grow-1"
+      ><v-tab value="channels">ช่องทาง</v-tab
+      ><v-tab value="templates">ข้อความแจ้งเตือน</v-tab
+      ><v-tab value="log">บันทึกการส่ง</v-tab></v-tabs
+    >
+    <template v-if="tab === 'log'">
+      <v-select v-model="filters.channel" :items="[{ title: 'Push', value: 'push' }, { title: 'LINE', value: 'line' }]"
+        label="ช่องทาง" clearable density="compact" hide-details class="log-filter" />
+      <v-select v-model="filters.ok" :items="[{ title: 'สำเร็จ', value: 'true' }, { title: 'ไม่สำเร็จ', value: 'false' }]"
+        label="ผล" clearable density="compact" hide-details class="log-filter" />
+      <v-icon icon="mdi-shield-lock-outline" size="20" style="opacity: 0.55" title="แสดงเฉพาะผลการส่ง ไม่แสดงเนื้อหาข้อความ เพื่อความเป็นส่วนตัวของลูกบ้าน" />
+    </template>
+  </div>
 
-  <v-window v-if="s" v-model="tab">
+  <v-window v-if="s" v-model="tab" :transition="false" :reverse-transition="false">
     <v-window-item value="channels">
-      <v-row>
-        <v-col cols="12" lg="7">
-          <v-card class="pa-5">
-            <div class="section-title">
-              <v-icon icon="mdi-chat" color="success" />LINE Messaging
-              API<v-spacer /><v-switch
-                v-model="s.line.enabled"
-                color="success"
-                hide-details
-                density="compact"
-                label="เปิดใช้งาน"
-              />
+      <!-- จัดให้อยู่ในจอเดียว: ช่องกรอกแบบกระชับ 2 คอลัมน์ · วิธีตั้งค่าเป็นตัวเล็ก -->
+      <v-row dense class="ch-grid">
+        <v-col cols="12" md="7">
+          <v-card class="pa-4 h-100">
+            <div class="section-title mb-2">
+              <v-icon icon="mdi-chat" color="success" />LINE Messaging API<v-spacer /><v-switch
+                v-model="s.line.enabled" color="success" hide-details density="compact" label="เปิดใช้งาน" />
             </div>
-            <ol
-              class="text-body-2 mb-4 pl-5"
-              style="opacity: 0.8; line-height: 1.8"
-            >
-              <li>
-                สร้าง LINE Official Account และเปิด Messaging API ที่ LINE
-                Developers Console
-              </li>
-              <li>
-                คัดลอก Channel secret และออก Channel access token (long-lived)
-                มาใส่ด้านล่าง
-              </li>
-              <li>
-                ตั้ง Webhook URL เป็นลิงก์ด้านล่าง แล้วกด Verify และเปิด "Use
-                webhook" (ต้องเป็น https สาธารณะ)
-              </li>
-              <li>
-                ผู้ใช้กด "เชื่อมบัญชี LINE" ในเมนูบัญชี แล้วส่งรหัส 6 หลักให้ OA
-              </li>
+            <ol class="ch-steps text-caption mb-4 pl-5">
+              <li>สร้าง LINE Official Account และเปิด Messaging API ที่ LINE Developers Console</li>
+              <li>คัดลอก Channel secret และออก Channel access token (long-lived) มาใส่ด้านล่าง</li>
+              <li>ตั้ง Webhook URL เป็นลิงก์ด้านล่าง แล้วกด Verify และเปิด "Use webhook" (ต้องเป็น https สาธารณะ)</li>
+              <li>ผู้ใช้กด "เชื่อมบัญชี LINE" ในเมนูบัญชี แล้วส่งรหัส 6 หลักให้ OA</li>
             </ol>
-            <div class="d-flex flex-column ga-5">
-              <v-text-field
-                v-model="s.line.channelToken"
-                label="Channel access token"
-                type="password"
-                autocomplete="new-password"
-              />
-              <v-text-field
-                v-model="s.line.channelSecret"
-                label="Channel secret"
-                type="password"
-                autocomplete="new-password"
-              />
-              <v-text-field
-                v-model="s.line.basicId"
-                label="LINE ID ของ OA (เช่น @smarthome)"
-              />
-              <div class="d-flex ga-3">
-                <v-text-field
-                  :model-value="webhook"
-                  label="Webhook URL"
-                  readonly
-                /><v-btn
-                  icon="mdi-content-copy"
-                  variant="tonal"
-                  height="48"
-                  @click="copy(webhook)"
-                />
-              </div>
+            <v-row dense class="f-gap">
+              <v-col cols="12" md="6"><v-text-field v-model="s.line.channelToken" label="Channel access token" type="password" autocomplete="new-password" density="compact" hide-details /></v-col>
+              <v-col cols="12" md="6"><v-text-field v-model="s.line.channelSecret" label="Channel secret" type="password" autocomplete="new-password" density="compact" hide-details /></v-col>
+              <v-col cols="12" md="6"><v-text-field v-model="s.line.basicId" label="LINE ID ของ OA (เช่น @smarthome)" density="compact" hide-details /></v-col>
+              <v-col cols="12" md="6" class="d-flex ga-2">
+                <v-text-field :model-value="webhook" label="Webhook URL" readonly density="compact" hide-details />
+                <v-btn icon="mdi-content-copy" variant="tonal" size="small" class="align-self-center" @click="copy(webhook)" />
+              </v-col>
+            </v-row>
+            <div class="d-flex flex-wrap align-center ga-2 mt-3">
+              <v-btn color="primary" variant="elevated" :loading="busy === 'line'" @click="saveSection('line')">บันทึก</v-btn>
+              <v-btn variant="tonal" :loading="busy === 'check'" prepend-icon="mdi-connection" @click="checkLine">ทดสอบการเชื่อมต่อ</v-btn>
             </div>
-            <div class="d-flex ga-2 mt-4">
-              <v-btn
-                color="primary"
-                variant="elevated"
-                :loading="busy === 'line'"
-                @click="saveSection('line')"
-                >บันทึก</v-btn
-              ><v-btn
-                variant="tonal"
-                :loading="busy === 'check'"
-                prepend-icon="mdi-connection"
-                @click="checkLine"
-                >ทดสอบการเชื่อมต่อ</v-btn
-              >
-            </div>
-            <v-alert
-              v-if="check"
-              :type="check.ok ? 'success' : 'error'"
-              variant="tonal"
-              density="compact"
-              class="mt-3"
-              >{{
-                check.ok
-                  ? `เชื่อมต่อสำเร็จ: ${check.displayName} (${check.basicId})`
-                  : check.error
-              }}</v-alert
-            >
-            <div class="text-caption mt-3" style="opacity: 0.55">
-              หมายเหตุ: LINE Notify ยุติบริการแล้ว ระบบนี้ใช้ Messaging API
-              (push message) ซึ่งมีโควตาข้อความตามแผนของ OA
+            <v-alert v-if="check" :type="check.ok ? 'success' : 'error'" variant="tonal" density="compact" class="mt-2">{{
+              check.ok ? `เชื่อมต่อสำเร็จ: ${check.displayName} (${check.basicId})` : check.error }}</v-alert>
+            <div class="text-caption mt-2" style="opacity: 0.55">
+              หมายเหตุ: LINE Notify ยุติบริการแล้ว ระบบนี้ใช้ Messaging API (push message) ซึ่งมีโควตาข้อความตามแผนของ OA
             </div>
           </v-card>
         </v-col>
-        <v-col cols="12" lg="5">
-          <v-card class="pa-5 mb-4">
-            <div class="section-title">
-              <v-icon icon="mdi-cellphone-message" color="info" />Web Push
-              (VAPID)<v-spacer /><v-switch
-                v-model="s.push.enabled"
-                color="info"
-                hide-details
-                density="compact"
-                label="เปิดใช้งาน"
-              />
+        <v-col cols="12" md="5" class="d-flex flex-column ga-2">
+          <v-card class="pa-4">
+            <div class="section-title mb-2">
+              <v-icon icon="mdi-cellphone-message" color="info" />Web Push (VAPID)<v-spacer /><v-switch
+                v-model="s.push.enabled" color="info" hide-details density="compact" label="เปิดใช้งาน" />
             </div>
-            <div class="d-flex flex-column ga-5">
-              <v-text-field
-                v-model="s.push.subject"
-                label="อีเมลผู้ดูแล (mailto:)"
-              />
-              <v-textarea
-                :model-value="s.push.publicKey"
-                label="Public key"
-                rows="2"
-                readonly
-              />
-              <v-text-field
-                :model-value="s.push.privateKey"
-                label="Private key"
-                readonly
-              />
+            <v-row dense class="f-gap">
+              <v-col cols="7"><v-text-field v-model="s.push.subject" label="อีเมลผู้ดูแล (mailto:)" density="compact" hide-details /></v-col>
+              <v-col cols="5"><v-text-field :model-value="s.push.privateKey" label="Private key" readonly density="compact" hide-details /></v-col>
+              <v-col cols="12"><v-textarea :model-value="s.push.publicKey" label="Public key" rows="2" no-resize readonly density="compact" hide-details class="key-text" /></v-col>
+            </v-row>
+            <div class="d-flex align-center ga-2 mt-3">
+              <v-btn color="primary" variant="elevated" :loading="busy === 'push'" @click="saveSection('push')">บันทึก</v-btn>
+              <v-btn variant="text" color="warning" @click="regen">สร้างคีย์ใหม่</v-btn>
             </div>
-            <div class="d-flex ga-2 mt-4">
-              <v-btn
-                color="primary"
-                variant="elevated"
-                :loading="busy === 'push'"
-                @click="saveSection('push')"
-                >บันทึก</v-btn
-              ><v-btn variant="text" color="warning" @click="regen"
-                >สร้างคีย์ใหม่</v-btn
-              >
-            </div>
-            <div class="text-caption mt-3" style="opacity: 0.55">
-              Push ใช้ได้เมื่อเปิดเว็บผ่าน https (หรือ localhost) · บน iPhone
-              ต้องเพิ่มเว็บไปที่หน้าจอโฮมก่อน
+            <div class="text-caption mt-2" style="opacity: 0.55">
+              Push ใช้ได้เมื่อเปิดเว็บผ่าน https (หรือ localhost) · บน iPhone ต้องเพิ่มเว็บไปที่หน้าจอโฮมก่อน
             </div>
           </v-card>
-          <v-card class="pa-5">
-            <div class="section-title">
+          <v-card class="pa-4 flex-grow-1">
+            <div class="section-title mb-2">
               <v-icon icon="mdi-web" color="secondary" />ลิงก์ในข้อความแจ้งเตือน
             </div>
-            <div class="d-flex ga-3 align-center">
-              <v-text-field
-                v-model="s.app.publicUrl"
-                label="URL สาธารณะของระบบ"
-                placeholder="https://smarthome.example.com"
-              />
-              <v-btn
-                variant="tonal"
-                height="48"
-                :loading="busy === 'app'"
-                @click="saveSection('app')"
-                >บันทึก</v-btn
-              >
+            <div class="d-flex ga-2 align-center">
+              <v-text-field v-model="s.app.publicUrl" label="URL สาธารณะของระบบ" placeholder="https://smarthome.example.com" density="compact" hide-details />
+              <v-btn variant="tonal" :loading="busy === 'app'" @click="saveSection('app')">บันทึก</v-btn>
             </div>
           </v-card>
         </v-col>
@@ -342,35 +278,7 @@ const logHeaders = [
     </v-window-item>
 
     <v-window-item value="log">
-      <v-card class="pa-4 log-card">
-        <v-row dense class="mb-1">
-          <v-col cols="6" md="3"
-            ><v-select
-              v-model="filters.channel"
-              :items="[
-                { title: 'Push', value: 'push' },
-                { title: 'LINE', value: 'line' },
-              ]"
-              label="ช่องทาง"
-              clearable
-              density="compact"
-          /></v-col>
-          <v-col cols="6" md="3"
-            ><v-select
-              v-model="filters.ok"
-              :items="[
-                { title: 'สำเร็จ', value: 'true' },
-                { title: 'ไม่สำเร็จ', value: 'false' },
-              ]"
-              label="ผล"
-              clearable
-              density="compact"
-          /></v-col>
-          <v-col class="text-caption d-flex align-center" style="opacity: 0.6"
-            >แสดงเฉพาะผลการส่ง ไม่แสดงเนื้อหาข้อความ
-            เพื่อความเป็นส่วนตัวของลูกบ้าน</v-col
-          >
-        </v-row>
+      <v-card ref="logCard" class="pa-4 log-card">
         <v-data-table-server
           :class="['log-table', { 'log-fit': log.items.value.length <= 10 }]"
           :headers="logHeaders"
@@ -380,6 +288,7 @@ const logHeaders = [
           :items-per-page="log.options.value.itemsPerPage"
           :page="log.options.value.page"
           :items-per-page-options="[10, 20, 50, 100]"
+          density="compact"
           @update:options="log.load"
         >
           <template #item.at="{ item }">{{ dateTime(item.at) }}</template>
@@ -398,6 +307,7 @@ const logHeaders = [
               class="mr-1"
               :color="d.ok ? 'success' : 'error'"
               variant="tonal"
+              size="small"
               :prepend-icon="CHANNEL[d.channel]?.[1]"
               :title="d.error || ''"
               >{{ CHANNEL[d.channel]?.[0]
@@ -496,23 +406,29 @@ const logHeaders = [
 .tpl-edit { flex: none; opacity: 0.45; }
 .tpl-card:hover .tpl-edit { opacity: 1; }
 /* บันทึกการส่ง: ยืดกรอบลงเกือบถึงขอบจอล่าง และให้ 10 แถวพอดีจอ (ความสูงแถวคิดจากความสูงจอ) */
-.log-card {
-  margin-bottom: -24px;
-}
+.log-filter { flex: 0 0 170px; }
+/* กินระยะเว้นล่างของหน้า (40) ให้เหลือ 16 เท่าระยะห่างอื่นๆ — fitLog() คิดขอบล่างการ์ดที่ 16 จากขอบจอ */
+.log-card { margin-bottom: -24px; }
 .log-fit :deep(.v-data-table__td) {
-  height: max(36px, calc((var(--screen-h) - 587px) / 10)) !important;
+  height: var(--log-row, 36px) !important; /* ตั้งโดย fitLog() */
 }
 .log-table :deep(.v-data-table__th) {
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   font-weight: 600;
+  height: 38px !important;
 }
 .log-table :deep(.v-data-table__td) {
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 .log-table :deep(.v-chip) {
-  font-size: 0.9rem;
+  font-size: 0.82rem;
   font-weight: 600;
 }
+/* การ์ดตัวเลขแบบเตี้ยลง ให้เนื้อหาแท็บด้านล่างอยู่ในจอเดียว */
+.stats-compact > .v-col { padding-top: 6px; padding-bottom: 6px; }
+.stats-compact :deep(.stat) { padding: 14px 18px !important; }
+.stats-compact :deep(.stat .top) { margin-bottom: 6px; }
+.stats-compact :deep(.stat .ico) { width: 30px; height: 30px; }
 .tight-head {
   margin-bottom: 12px !important;
 }

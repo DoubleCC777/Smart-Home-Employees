@@ -75,8 +75,10 @@ export function createResidentAuthService({ residentUsers, otps, activations, ho
     return a;
   }
   /** อนุมัติการลงทะเบียน: สร้าง/ใช้บัญชีของเบอร์นี้ + เพิ่มเข้าบ้านตามสิทธิ์ที่นิติบุคคลเลือก */
-  async function approveRegistration(manager, a, { house_id, role } = {}) {
-    const r = ['owner', 'member', 'guest'].includes(role) ? role : a.reg_relation === 'owner' ? 'owner' : 'member';
+  async function approveRegistration(manager, a, { house_id } = {}) {
+    // ลงทะเบียนใหม่ผ่านหน้านี้ = เจ้าของบ้านเท่านั้น (พนักงานยืนยันตัวตนทางโทรศัพท์ก่อนอนุมัติ)
+    // สมาชิก/ผู้เข้าชั่วคราว ให้เจ้าของบ้านเชิญเข้าบ้านเองภายหลัง
+    const r = 'owner';
     let houseId = a.reg_house_id;
     if (house_id) {
       const h = UUID_RE.test(String(house_id)) ? await household.houseById(house_id) : null;
@@ -328,9 +330,12 @@ export function createResidentAuthService({ residentUsers, otps, activations, ho
       const { code } = body;
       const a = await managedActivation(user, id);
       if (effectiveStatus(a) !== 'pending') throw invalid('คำขอนี้ไม่ได้อยู่ในสถานะรออนุมัติแล้ว');
+      // รหัส 4 หลักบนจอลูกบ้าน: ไม่บังคับแล้ว (เจ้าหน้าที่ยืนยันตัวตนทางโทรศัพท์ + ยืนยัน PIN ของตัวเองที่เส้นทาง API)
+      // ถ้าส่งรหัสมา ยังตรวจเหมือนเดิม · ไม่ส่ง = อนุมัติได้ และบันทึกไว้ใน Audit log ว่าอนุมัติโดยไม่ใช้รหัส
       const given = String(code || '').replace(/\D/g, '');
-      if (!/^\d{4}$/.test(given)) throw invalid('กรอกรหัสยืนยัน 4 หลักที่ขึ้นบนจอของลูกบ้าน');
-      if (!crypto.timingSafeEqual(Buffer.from(given), Buffer.from(a.verify_code))) {
+      if (given && !/^\d{4}$/.test(given)) throw invalid('รหัสยืนยันต้องเป็นตัวเลข 4 หลัก');
+      if (!given) await audit.log(user.id, 'resident.activation.approve_without_code', a.id).catch(() => {});
+      else if (!crypto.timingSafeEqual(Buffer.from(given), Buffer.from(a.verify_code))) {
         const r = await activations.codeFailed(a.id, ACT_CODE_TRIES);
         await audit.log(user.id, 'resident.activation.code_failed', a.id).catch(() => {});
         if (r.status === 'rejected') throw invalid('กรอกรหัสผิดหลายครั้ง ระบบยกเลิกคำขอนี้แล้ว ให้ลูกบ้านส่งคำขอใหม่');

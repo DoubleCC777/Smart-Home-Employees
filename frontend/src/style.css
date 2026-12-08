@@ -1642,7 +1642,13 @@ html {
    .fit-screen: ความสูงแถวคำนวณจากความสูงจอ ให้ 10 แถว + หัวตาราง + ปุ่มเปลี่ยนหน้า พอดีจอ — เลือก 20/50/100 แถวก็สูงเท่าเดิม (เลื่อนดูต่อ) ไม่หดเล็กลง */
 .big-table .v-data-table__th { font-size: 0.85rem; }
 .big-table .v-data-table__td { font-size: 0.95rem; padding-top: 2px !important; padding-bottom: 2px !important; height: 42px !important; }
-.big-table.fit-screen .v-data-table__td { height: max(42px, calc((var(--screen-h) - var(--big-table-offset, 450px)) / 10)) !important; }
+.big-table.fit-screen .v-data-table__td { height: var(--fit-row, max(42px, calc((var(--screen-h) - var(--big-table-offset, 450px)) / 10))) !important; } /* --fit-row ตั้งโดย v-fit-rows (lib/fitRows.js) */
+/* ตารางพอดีจอ: แถบเปลี่ยนหน้าใต้ตารางแบบเตี้ย (62 -> 34) เหลือที่ให้แถวข้อมูลมากขึ้น */
+.big-table.fit-screen .v-data-table-footer { padding: 2px 4px 0; min-height: 0; }
+.big-table.fit-screen .v-data-table-footer .v-field { --v-input-control-height: 32px; }
+.big-table.fit-screen .v-data-table-footer .v-field__input { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+.big-table.fit-screen .v-data-table-footer .v-btn { height: 32px; width: 32px; }
+.big-table.fit-screen .v-data-table-footer [class*=v-pagination__] { margin-block: 0; min-height: 0; }
 .big-table .text-caption { font-size: 0.8rem !important; line-height: 1.3 !important; }
 .big-table .font-weight-bold { font-size: 1.02rem; line-height: 1.3; }
 
@@ -1659,3 +1665,19 @@ html {
 }
 /* ความสูงเต็มจอของโครงหน้าเว็บ ให้คิดหลังย่อ-ขยายแล้ว (ไม่อย่างนั้นจอใหญ่ที่ขยายหน้าจะสูงเกินจอ ต้องเลื่อน) */
 .v-application__wrap { min-height: var(--screen-h) !important; }
+
+/* เบราว์เซอร์กรอกอีเมล/รหัสผ่านให้เอง: ไม่ให้ระบายพื้นสีฟ้าทับช่อง และให้ตัวอักษรเป็นสีเดียวกับธีม */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  animation: sh-autofill 1ms; /* ให้หน้าเข้าสู่ระบบรู้ว่าเบราว์เซอร์กรอกให้เอง */
+  -webkit-text-fill-color: rgb(var(--v-theme-on-surface));
+  caret-color: rgb(var(--v-theme-on-surface));
+  transition: background-color 99999s ease-in-out 0s;
+  -webkit-background-clip: text; background-clip: text; /* ซ่อนพื้นสีที่เบราว์เซอร์ระบาย */
+}
+/* ช่องที่เบราว์เซอร์กรอกให้: ยกชื่อช่องขึ้นไปไว้บนเส้นกรอบ ไม่ให้ทับข้อความ */
+.v-field:has(input:-webkit-autofill) .v-field-label:not(.v-field-label--floating) { visibility: hidden; }
+.v-field:has(input:-webkit-autofill) .v-field-label--floating { visibility: visible; }
+
+@keyframes sh-autofill { from { opacity: 1; } to { opacity: 1; } }

@@ -58,28 +58,28 @@ const headers = [
     <v-col cols="6"><StatCard icon="mdi-alert" label="ค้างชำระ (เลยกำหนด)" :value="baht0(by('overdue').total)" :sub="`${by('overdue').n} ใบ`" color="#ff5a5f" /></v-col>
     <v-col cols="6"><StatCard icon="mdi-cancel" label="ยกเลิก" :value="by('void').n" sub="ใบ" color="#90a4ae" /></v-col>
     </v-row></v-col>
-    <v-col cols="12" md="7"><v-card class="pa-4 h-100 d-flex flex-column">
+    <v-col cols="12" md="7"><v-card class="rev-card h-100 d-flex flex-column">
       <div class="d-flex align-center flex-wrap ga-3 mb-2">
         <div class="section-title mb-0"><v-icon icon="mdi-chart-bar" color="primary" />รายได้ 12 เดือน</div>
         <v-spacer />
         <span class="rev-key"><i style="background:#3ddc97" />เก็บแล้ว <b>{{ baht0(yearPaid) }}</b></span>
         <span class="rev-key"><i style="background:#ff5a5f" />ยังค้าง <b style="color:#ff5a5f">{{ baht0(yearOut) }}</b></span>
       </div>
-      <!-- แต่ละเดือน: เก็บครบ = เขียว "ครบ" · ยังค้าง = แดง พร้อมยอดที่ค้าง -->
+      <!-- แต่ละเดือน: เก็บครบ = เขียว "ครบ" · ยังค้าง = แดง พร้อมยอดที่ค้าง (ชี้ค้างไว้ดูรายละเอียด) -->
       <div class="rev">
         <div v-for="m in months" :key="m.period" class="rev-tile" :class="[m.outstanding > 0 ? 'due' : 'ok', { sel: filters.period === m.period }]" role="button" tabindex="0" @click="pickMonth(m.period)" @keydown.enter="pickMonth(m.period)" :title="`${m.label} · เก็บแล้ว ${baht0(m.paid)} · ค้าง ${baht0(m.outstanding)}`">
           <div class="rev-mon">{{ m.mon }}</div>
-          <div class="rev-val"><template v-if="m.outstanding > 0">ค้าง {{ baht0(m.outstanding) }}</template><template v-else><v-icon icon="mdi-check-circle" size="18" /> ครบ</template></div>
+          <div class="rev-val"><template v-if="m.outstanding > 0"><v-icon icon="mdi-alert-circle" size="15" /> {{ baht0(m.outstanding) }}</template><template v-else><v-icon icon="mdi-check-circle" size="15" /> ครบ</template></div>
         </div>
       </div>
     </v-card></v-col>
   </v-row>
-  <v-card class="pa-4 mt-3 fill-card">
-    <v-row dense class="mb-1">
-      <v-col cols="12" md="3"><v-text-field v-model="filters.q" prepend-inner-icon="mdi-magnify" label="ค้นหาเลขที่ / ยูนิต / ชื่อ" clearable density="compact" /></v-col>
-      <v-col cols="6" md="3"><v-select v-model="filters.projectId" :items="projects" item-title="name" item-value="id" label="โครงการ" clearable density="compact" /></v-col>
-      <v-col cols="6" md="3"><v-select v-model="filters.period" :items="periods" label="งวด" clearable density="compact" /></v-col>
-      <v-col cols="6" md="3"><v-select v-model="filters.status" :items="Object.entries(INV_STATUS).map(([k, v]) => ({ title: v[0], value: k }))" label="สถานะ" clearable density="compact" /></v-col>
+  <v-card v-fit-rows="34" class="pa-4 pb-1 mt-2 fill-card">
+    <v-row dense class="mb-0 bill-filters">
+      <v-col cols="12" md="3"><v-text-field v-model="filters.q" prepend-inner-icon="mdi-magnify" label="ค้นหาเลขที่ / ยูนิต / ชื่อ" clearable density="compact" hide-details /></v-col>
+      <v-col cols="6" md="3"><v-select v-model="filters.projectId" :items="projects" item-title="name" item-value="id" label="โครงการ" clearable density="compact" hide-details /></v-col>
+      <v-col cols="6" md="3"><v-select v-model="filters.period" :items="periods" label="งวด" clearable density="compact" hide-details /></v-col>
+      <v-col cols="6" md="3"><v-select v-model="filters.status" :items="Object.entries(INV_STATUS).map(([k, v]) => ({ title: v[0], value: k }))" label="สถานะ" clearable density="compact" hide-details /></v-col>
     </v-row>
     <v-data-table-server style="--big-table-offset: 600px" :class="['big-table', 'fit-screen']" :headers="headers" :items="t.items.value" :items-length="t.total.value" :loading="t.loading.value" :items-per-page="t.options.value.itemsPerPage" :page="t.options.value.page" :items-per-page-options="[10, 20, 50, 100]" @update:options="t.load">
       <template #item.period="{ item }">{{ period(item.period) }}</template>
@@ -118,15 +118,17 @@ const headers = [
   </v-dialog>
 </template>
 <style scoped>
-.tight-head { margin-bottom: 10px !important; }
+.tight-head { margin-bottom: 8px !important; }
 .fill-card { margin-bottom: -32px; }
 .top-row .section-title { margin-bottom: 0; }
 /* รายได้ 12 เดือน: ช่องละเดือน เขียว = เก็บครบ แดง = ยังค้าง */
 .rev-key { display: inline-flex; align-items: center; gap: 6px; font-size: 0.95rem; color: var(--muted); }
 .rev-key i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .rev-key b { color: var(--text); font-weight: 700; }
-.rev { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 1fr; gap: 8px; }
-.rev-tile { border-radius: 12px; padding: 6px 12px; display: flex; flex-direction: column; justify-content: center; min-width: 0; cursor: pointer; user-select: none; border: 2px solid transparent; transition: background .15s, border-color .15s, transform .15s; }
+.rev { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 1fr; gap: 6px; }
+.rev-card { padding: 12px 16px; }
+.bill-filters { margin-top: -4px; }
+.rev-tile { border-radius: 12px; padding: 6px 8px 6px 10px; display: flex; flex-direction: column; justify-content: center; min-width: 0; cursor: pointer; user-select: none; border: 2px solid transparent; transition: background .15s, border-color .15s, transform .15s; }
 .rev-tile.ok:hover { background: rgba(61, 220, 151, 0.26); }
 .rev-tile.due:hover { background: rgba(255, 90, 95, 0.3); }
 .rev-tile:active { transform: scale(0.97); }
@@ -135,13 +137,14 @@ const headers = [
 .rev-tile.due.sel { background: rgba(255, 90, 95, 0.32); border-color: #ff5a5f; }
 .rev-tile.ok { background: rgba(61, 220, 151, 0.12); color: #2bb37a; }
 .rev-tile.due { background: rgba(255, 90, 95, 0.14); color: #ff5a5f; }
-.rev-mon { font-size: 1.12rem; font-weight: 700; color: var(--text); line-height: 1.3; }
-.rev-val { font-size: 1rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+.rev-mon { font-size: 1.08rem; font-weight: 700; color: var(--text); line-height: 1.2; }
+.rev-val { font-size: 0.92rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
 /* การ์ดตัวเลขแบบย่อ (2x2) */
-.mini-stats :deep(.stat) { padding: 12px 16px !important; }
-.mini-stats :deep(.stat .num) { white-space: nowrap; font-size: clamp(1.15rem, 0.5rem + 1.05vw, 1.6rem) !important; margin-top: 2px !important; line-height: 1.2; }
+.mini-stats :deep(.stat) { padding: 9px 16px !important; }
+.mini-stats :deep(.stat .num) { white-space: nowrap; font-size: clamp(1.2rem, 0.5rem + 1.1vw, 1.7rem) !important; margin-top: 4px !important; line-height: 1.2; }
 .mini-stats :deep(.stat .top) { margin-bottom: 2px; }
 .mini-stats :deep(.stat .ico) { width: 28px; height: 28px; }
+.mini-stats :deep(.stat .lbl) { font-size: 0.95rem; }
 /* จำนวนใบอยู่บรรทัดเดียวกับยอดเงิน ประหยัดความสูงให้ทั้งหน้าไม่ต้องเลื่อน */
 .mini-stats :deep(.stat .num) { display: inline-block; vertical-align: baseline; }
 .mini-stats :deep(.stat .sub) { display: inline-block; margin: 0 0 0 10px !important; }

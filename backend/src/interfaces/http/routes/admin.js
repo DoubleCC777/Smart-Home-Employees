@@ -27,8 +27,14 @@ export function registerAdminRoutes(app, { services }) {
   app.get('/admin/privacy/requests', a, (req) => privacy.listRequests(req.user, req.query.status));
   app.post('/admin/privacy/requests', a, (req) => privacy.createOnBehalf(req.user, req.body));
   // ไฟล์ข้อมูลของผู้ใช้ตามคำขอสำเนาข้อมูล (แอดมินส่งต่อให้เจ้าของข้อมูล)
-  app.get('/admin/privacy/requests/:id/data', a, (req, reply) => privacy.exportForRequest(req.user, req.params.id).then((d) => reply.header('Content-Disposition', 'attachment; filename="user-data.json"').send(d)));
-  app.post('/admin/privacy/requests/:id', a, (req) => privacy.resolve(req.user, req.params.id, req.body));
+  // ดาวน์โหลดข้อมูล / ส่งให้แล้ว / ลบข้อมูล / ปฏิเสธ ต้องยืนยัน PIN (เฮดเดอร์ X-Confirm-Pin) — จำกัดความถี่กันเดา PIN
+  const pinLimit = { ...a, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
+  app.get('/admin/privacy/requests/:id/data', pinLimit, async (req, reply) => {
+    await needPin(req);
+    const d = await privacy.exportForRequest(req.user, req.params.id);
+    return reply.header('Content-Disposition', 'attachment; filename="user-data.json"').send(d);
+  });
+  app.post('/admin/privacy/requests/:id', pinLimit, async (req) => { await needPin(req); return privacy.resolve(req.user, req.params.id, req.body); });
   app.get('/admin/users', a, (req) => admin.users(req.user, req.query));
   app.post('/admin/users', a, (req) => admin.createUser(req.user, req.body));
   app.get('/admin/users/:id', a, (req) => admin.userDetail(req.user, req.params.id));

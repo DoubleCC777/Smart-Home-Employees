@@ -64,7 +64,7 @@ const headers = computed(() => [
     <ExportMenu what="projects" :filters="filters" :columns="exportCols" :filename="exportName" :title="g.title" :subtitle="kindFilter ? kindOf(kindFilter).label : g.sub" />
     <v-btn color="primary" variant="elevated" prepend-icon="mdi-plus" @click="dlg = true">{{ g.add }}</v-btn>
   </PageHead>
-  <v-card class="pa-4 fill-card">
+  <v-card v-fit-rows="44" class="pa-4 fill-card">
     <v-row dense class="mb-1">
       <v-col cols="12" md="5"><v-text-field v-model="filters.q" prepend-inner-icon="mdi-magnify" :label="g.search" clearable density="compact" /></v-col>
       <v-col v-if="multi" cols="6" md="3"><v-select v-model="kindFilter" :items="g.kinds.map((k) => ({ title: kindOf(k).label, value: k }))" label="ประเภท" clearable density="compact" /></v-col>
@@ -86,7 +86,7 @@ const headers = computed(() => [
 
 <style scoped>
 /* แถวโครงการ: ตัวใหญ่ กล่องรหัสใหญ่ · ความสูงแถวคำนวณจากความสูงจอ ให้ 10 แถวพอดีจอไม่ต้องเลื่อน */
-.project-table :deep(.v-data-table__td) { font-size: 1.05rem; height: max(44px, calc((var(--screen-h) - var(--big-table-offset, 450px)) / 10)) !important; }
+.project-table :deep(.v-data-table__td) { font-size: 1.05rem; height: var(--fit-row, max(44px, calc((var(--screen-h) - var(--big-table-offset, 450px)) / 10))) !important; }
 .project-table :deep(.font-weight-bold) { font-size: 1.15rem; line-height: 1.2; }
 .project-table :deep(.text-caption) { font-size: 0.88rem !important; line-height: 1.2 !important; }
 .project-table :deep(.v-avatar) { font-size: 1rem; font-weight: 700; }

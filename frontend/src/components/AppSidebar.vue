@@ -44,11 +44,13 @@ function isOpen(i) {
 // เปิดได้ทีละกลุ่ม: เปิดกลุ่มไหน กลุ่มอื่นที่เปิดค้างไว้จะพับเก็บ
 const groupTitles = () => (props.sections || []).flatMap((s) => s.items.filter((i) => i.children).map((i) => i.title));
 function openOnly(title) { groupsOpen.value = Object.fromEntries(groupTitles().map((t) => [t, t === title])); }
-// ไปหน้าในกลุ่มอื่น (เช่น กดแท็บด้านบน) -> เปิดกลุ่มนั้น พับกลุ่มอื่น
+// ไปหน้าในกลุ่มอื่น (เช่น กดแท็บด้านบน) -> เปิดกลุ่มนั้น พับกลุ่มอื่น · ไปหน้าที่ไม่อยู่ในกลุ่มไหน -> พับทุกกลุ่ม
 watch(() => route.path, () => {
   const g = (props.sections || []).flatMap((s) => s.items).find((i) => i.children && childActive(i));
-  if (g && !isOpen(g)) openOnly(g.title);
+  if (!g) openOnly(null); else if (!isOpen(g)) openOnly(g.title);
 });
+// กลุ่มที่เมนูนี้อยู่ (ไม่มี = เมนูเดี่ยว)
+const parentOf = (it) => (props.sections || []).flatMap((s) => s.items).find((g) => g.children?.includes(it));
 
 function go(i) {
   if (i.children) {
@@ -56,6 +58,8 @@ function go(i) {
     if (isOpen(i)) groupsOpen.value[i.title] = false; else openOnly(i.title);
     later(); return;
   }
+  // กดเมนูเดี่ยว (ไม่อยู่ในกลุ่ม) -> พับกลุ่มที่เปิดค้างไว้ทั้งหมด · กดเมนูย่อย -> คงกลุ่มของมันไว้ กลุ่มอื่นพับ
+  openOnly(parentOf(i)?.title ?? null);
   router.push(i.to);
   q.value = '';
   if (props.mobile) emit('update:open', false);

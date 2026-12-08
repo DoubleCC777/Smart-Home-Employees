@@ -90,12 +90,15 @@ const headers = [
       >สร้างผู้ใช้</v-btn
     ></PageHead
   >
-  <v-card class="pa-4 fill-card">
+  <v-card v-fit-rows class="pa-4 fill-card">
+    <!-- แท็บกับช่องค้นหาอยู่บรรทัดเดียวกัน เหลือที่ให้ตารางมากขึ้น (จอแคบจะตัดลงบรรทัดใหม่เอง) -->
+    <div class="d-flex flex-wrap align-center ga-3 mb-2">
     <v-tabs
       v-model="tab"
       color="primary"
       show-arrows
-      class="mb-2"
+      density="compact"
+      class="flex-grow-0"
       @update:model-value="pick"
     >
       <v-tab
@@ -113,17 +116,17 @@ const headers = [
         ></v-tab
       >
     </v-tabs>
-    <v-row dense class="mb-1">
-      <v-col cols="12" md="7"
-        ><v-text-field
+    <div class="d-flex ga-2 flex-grow-1 user-filters">
+        <v-text-field
           v-model="filters.q"
           prepend-inner-icon="mdi-magnify"
           label="ค้นหาชื่อ / อีเมล / เบอร์โทร"
           clearable
           density="compact"
-      /></v-col>
-      <v-col cols="12" md="3"
-        ><v-select
+          hide-details
+      /><v-select
+          style="max-width: 200px"
+          hide-details
           v-model="filters.status"
           :items="[
             { title: 'ใช้งาน', value: 'active' },
@@ -132,8 +135,8 @@ const headers = [
           label="สถานะ"
           clearable
           density="compact"
-      /></v-col>
-    </v-row>
+      /></div>
+    </div>
     <v-data-table-server
       style="--big-table-offset: 440px"
       :class="['clickable-rows big-table', 'fit-screen']"
@@ -148,7 +151,7 @@ const headers = [
       @click:row="(e, { item }) => router.push(`/admin/users/${item.id}`)"
     >
       <template #item.name="{ item }"
-        ><div class="d-flex align-center ga-3 py-1">
+        ><div class="d-flex align-center ga-3">
           <v-avatar size="32" color="primary" variant="tonal">{{
             item.name.replace("คุณ", "")[0]
           }}</v-avatar>
@@ -242,4 +245,8 @@ const headers = [
 <style scoped>
 .tight-head { margin-bottom: 10px !important; }
 .fill-card { margin-bottom: -24px; }
+.user-filters { min-width: 360px; }
+/* ชื่อ + อีเมล 2 บรรทัดแบบกระชับ ให้แถวเตี้ยพอวาง 10 แถวในจอ */
+:deep(.big-table .font-weight-bold) { line-height: 1.2; }
+:deep(.big-table .text-caption) { line-height: 1.15 !important; }
 </style>

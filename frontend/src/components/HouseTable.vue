@@ -26,7 +26,7 @@ const opts = (m) => Object.entries(m).map(([k, v]) => ({ title: v[0], value: k }
 </script>
 
 <template>
-  <v-card class="pa-4" :class="{ 'fill-card': big }">
+  <v-card v-fit-rows="44" class="pa-4" :class="{ 'fill-card': big }">
     <v-row dense class="mb-1">
       <v-col cols="12" md="3"><v-text-field v-model="filters.q" prepend-inner-icon="mdi-magnify" label="ค้นหายูนิต / บ้านเลขที่ / มิเตอร์ / เจ้าของ" clearable density="compact" /></v-col>
       <v-col v-if="!projectId" cols="6" md="3"><v-select v-model="filters.projectId" :items="projects" item-title="name" item-value="id" label="โครงการ" clearable density="compact" /></v-col>

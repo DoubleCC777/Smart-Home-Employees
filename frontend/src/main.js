@@ -10,6 +10,7 @@ import './style.css';
 import App from './App.vue';
 import { session } from './api.js';
 import { initialTheme } from './lib/theme.js';
+import { vFitRows } from './lib/fitRows.js';
 
 // ช่องวันที่ (input type=date) ทุกหน้า: คลิกตรงไหนในช่องก็เปิดปฏิทิน ไม่ต้องเล็งที่ไอคอนเล็กๆ
 document.addEventListener('click', (e) => {
@@ -118,8 +119,11 @@ const vuetify = createVuetify({
     VAutocomplete: { variant: 'outlined', density: 'comfortable', hideDetails: 'auto' },
     VDataTableServer: { hover: true, density: 'comfortable' },
     VDataTable: { hover: true, density: 'comfortable' },
+    // เปิดหน้าต่างแล้วไม่ล็อกการเลื่อนหน้า: การล็อกของ Vuetify คำนวณผิดเมื่อหน้าถูกย่อขยาย (zoom) ทำให้ทั้งหน้ากระตุก/ขยับ
+    // (ทุกหน้าพอดีจออยู่แล้ว ไม่ต้องล็อก)
+    VDialog: { scrollStrategy: 'none' },
   },
 });
 import { registerServiceWorker } from './lib/install.js';
 registerServiceWorker();
-createApp(App).use(router).use(vuetify).mount('#app');
+createApp(App).use(router).use(vuetify).directive('fit-rows', vFitRows).mount('#app');

@@ -5,6 +5,7 @@ import { ROLE, dateTime, ago, CHANNEL } from '../lib/format.js';
 import { toast } from '../lib/toast.js';
 import { enablePush, disablePush, currentSubscription, pushSupported } from '../lib/push.js';
 import { canInstall, installed, isIOS, promptInstall } from '../lib/install.js';
+import { toDigits } from '../lib/pinDigits.js';
 import PageHead from '../components/PageHead.vue';
 
 const me = ref({ name: '', phone: '' });
@@ -12,7 +13,7 @@ const pw = ref({ current: '', next: '', confirm: '' });
 const pinForm = ref({ password: '', pin: '', current: '' });
 // เปลี่ยน PIN: ยืนยันด้วย PIN เดิม 6 หลัก · ลืม PIN หรือยังไม่เคยตั้ง -> ยืนยันด้วยรหัสผ่านแทน
 const pinByPassword = ref(false);
-const digits6 = (v) => String(v || '').replace(/\D/g, '').slice(0, 6);
+const digits6 = (v) => toDigits(v, 6); // รองรับพิมพ์ตอนคีย์บอร์ดเป็นภาษาไทย
 // เบราว์เซอร์กรอกรหัสผ่านที่จำไว้ให้เอง: ช่องโชว์ ●●●● แต่หน้าเว็บยังไม่รู้ค่า -> อ่านค่าจริงจากช่องตอนกดปุ่ม
 // ช่องรหัสผ่านปัจจุบันล็อกไว้จนกว่าเจ้าของจะคลิกช่อง — เบราว์เซอร์จะไม่เติมรหัสที่จำไว้ให้เอง
 const typed = ref({ pinPw: false, pwCur: false, pinCur: false });
