@@ -1,24 +1,34 @@
 import 'package:flutter/material.dart';
-import 'api.dart';
-import 'screens/login.dart';
-import 'screens/homes.dart';
+import 'package:flutter/services.dart';
+import 'config.dart';
+import 'lock.dart';
+import 'shell.dart';
+import 'theme.dart';
 
+/// แอป Smart Home แบบไฮบริด:
+/// หน้าจอทั้งหมดคือเว็บลูกบ้าน (/resident/) เปิดเต็มจอในแอป — เหมือนเว็บทุกหน้าและอัปเดตตามเว็บทันที
+/// ส่วนที่เว็บทำเองไม่ได้ แอปทำให้ผ่านสะพาน (bridge.dart): ค้นหา WiFi/บลูทูธ, สแกน QR, ตำแหน่ง,
+/// แชร์/บันทึกไฟล์, พิมพ์ใบแจ้งหนี้, ล็อกแอปด้วยลายนิ้วมือ/ใบหน้า
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Api.init();
+  await AppConfig.load();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+    systemNavigationBarColor: AppColors.bg,
+    systemNavigationBarIconBrightness: Brightness.light,
+  ));
   runApp(const SmartHomeApp());
 }
 
 class SmartHomeApp extends StatelessWidget {
-  const SmartHomeApp();
+  const SmartHomeApp({super.key});
   @override
-  Widget build(BuildContext context) {
-    final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFFFF7A3D), brightness: Brightness.dark);
-    return MaterialApp(
-      title: 'Smart Home',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorScheme: scheme, useMaterial3: true, scaffoldBackgroundColor: const Color(0xFF16110E)),
-      home: Api.token == null ? const LoginScreen() : const HomesScreen(),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'Smart Home',
+        debugShowCheckedModeBanner: false,
+        theme: appTheme(),
+        home: const AppLockGate(child: WebShell()),
+      );
 }

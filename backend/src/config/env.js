@@ -22,9 +22,31 @@ export const config = Object.freeze({
   root,
   dataDir: env.DATA_DIR || path.join(root, 'data'),
   webDist: path.resolve(root, '../frontend/dist'),
+  residentDist: path.resolve(root, '../resident-web/dist'),
+  // ส่วนลูกบ้าน: SMS สำหรับ OTP
+  smsProvider: env.SMS_PROVIDER || 'console',
+  smsApiKey: env.SMS_API_KEY || '',
+  smsApiSecret: env.SMS_API_SECRET || '',
+  smsSender: env.SMS_SENDER || '',
+  // แสดงรหัส OTP ในคำตอบ API เพื่อทดสอบ (ห้ามเปิดในระบบจริง) — ค่าเริ่มต้น: เปิดเมื่อไม่ใช่ production และยังไม่ได้ตั้ง SMS จริง
+  // ฉบับของเงื่อนไข/ประกาศความเป็นส่วนตัว — เปลี่ยนเมื่อแก้เนื้อหา → ลูกบ้านต้องยอมรับใหม่
+  pdpaVersion: env.PDPA_VERSION || '1.0 (5 ธ.ค. 2569)',
+  // วิธีเปิดใช้งาน/ลืม PIN: approval = รอนิติบุคคลอนุมัติในหลังบ้าน (ค่าเริ่มต้น) · otp = รหัสทาง SMS
+  residentActivation: env.RESIDENT_ACTIVATION === 'otp' ? 'otp' : 'approval',
+  // ใส่อุปกรณ์ทดลอง (ไฟ แอร์ ม่าน ปลั๊ก เซนเซอร์) ให้บ้านที่ยังไม่มีอุปกรณ์ เพื่อเดโม — ระบบจริงตั้ง RESIDENT_DEMO_DEVICES=0
+  residentDemoDevices: env.RESIDENT_DEMO_DEVICES === undefined ? env.SEED_DEMO !== '0' : env.RESIDENT_DEMO_DEVICES === '1',
+  otpDevEcho: env.OTP_DEV_ECHO === undefined ? env.NODE_ENV !== 'production' : env.OTP_DEV_ECHO === '1',
   port: num('PORT', 3000),
   isProd: env.NODE_ENV === 'production',
   jwtSecret: env.JWT_SECRET || 'dev-secret-change-me',
+  // ตัวเชื่อมอุปกรณ์: กุญแจเข้ารหัสค่าลับ (ไม่ตั้ง = ใช้ JWT_SECRET) · อนุญาตที่อยู่ในวงแลน (ใช้ทดสอบ/ติดตั้งในบ้านเท่านั้น)
+  integrationKey: env.INTEGRATION_KEY || '',
+  integrationsAllowPrivate: env.INTEGRATIONS_ALLOW_PRIVATE === '1',
+  // บัญชี Tuya ของโครงการ (ไม่บังคับ): แอดมินจับคู่บัญชี Smart Life ของลูกบ้านกับบ้านได้ ลูกบ้านไม่ต้องมีคีย์เอง
+  tuyaAccessId: env.TUYA_ACCESS_ID || '',
+  tuyaAccessSecret: env.TUYA_ACCESS_SECRET || '',
+  tuyaRegion: env.TUYA_REGION || 'us',
+  tuyaBaseOverride: env.TUYA_BASE_URL || '',
   pgUrl: env.PG_URL || '',
   pgSsl: env.PG_SSL === '1',
   mongoUrl: env.MONGO_URL || '',

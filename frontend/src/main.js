@@ -54,6 +54,7 @@ const routes = [
   // หน้ารายละเอียดอยู่ใต้เมนูของตัวเอง (ไม่ไปไฮไลต์เมนู "โครงการ")
   { path: '/manage/companies/:id', component: () => import('./pages/admin/ProjectDetail.vue'), meta: { manager: true } },
   { path: '/manage/hotels/:id', component: () => import('./pages/admin/ProjectDetail.vue'), meta: { manager: true } },
+  { path: '/manage/activations', component: () => import('./pages/admin/ResidentActivations.vue'), meta: { manager: true } },
   { path: '/admin', component: () => import('./pages/admin/Overview.vue'), meta: { admin: true } },
   { path: '/admin/users', component: () => import('./pages/admin/Users.vue'), meta: { admin: true } },
   { path: '/admin/users/:id', component: () => import('./pages/admin/UserDetail.vue'), meta: { admin: true } },
@@ -62,6 +63,7 @@ const routes = [
   { path: '/admin/notifications', component: () => import('./pages/admin/Notifications.vue'), meta: { admin: true } },
   { path: '/admin/settings', component: () => import('./pages/admin/Settings.vue'), meta: { admin: true } },
   { path: '/admin/privacy', component: () => import('./pages/admin/PrivacyRequests.vue'), meta: { admin: true } },
+  { path: '/admin/tuya', component: () => import('./pages/admin/TuyaAccounts.vue'), meta: { admin: true } },
   { path: '/admin/audit', component: () => import('./pages/admin/Audit.vue'), meta: { admin: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ];

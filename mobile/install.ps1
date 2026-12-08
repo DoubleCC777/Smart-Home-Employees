@@ -34,6 +34,8 @@ Step 'ยอมรับสัญญาอนุญาต Android SDK'
 # 3) คัดลอกโปรเจกต์
 Step "คัดลอกโปรเจกต์ไปที่ $dest"
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
+# ลบโค้ดแอปรุ่นเก่า (ไฟล์ที่ถูกลบในรุ่นใหม่จะไม่ค้าง) — โครง android ที่สร้างไว้ยังอยู่
+foreach ($old in @('lib', 'pubspec.lock', 'test\widget_test.dart')) { $t = Join-Path $dest $old; if (Test-Path $t) { Remove-Item $t -Recurse -Force } }
 Copy-Item -Path (Join-Path $src '*') -Destination $dest -Recurse -Force -Exclude 'install.ps1', 'ติดตั้ง.bat'
 Set-Location $dest
 

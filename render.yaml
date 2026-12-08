@@ -38,3 +38,13 @@ services:
         value: "1"
       - key: PUBLIC_URL
         sync: false
+      # ---- เว็บลูกบ้าน (/resident/) ----
+      # เปิดใช้งาน/ลืม PIN ให้นิติบุคคลอนุมัติในหลังบ้าน (ไม่ใช้ SMS) · เปลี่ยนเป็น otp ถ้าต้องการส่ง OTP ทาง SMS
+      - key: RESIDENT_ACTIVATION
+        value: approval
+      # ฉบับของเงื่อนไข/ประกาศความเป็นส่วนตัว — แก้เนื้อหาแล้วเปลี่ยนค่านี้ ลูกบ้านจะต้องยอมรับใหม่
+      - key: PDPA_VERSION
+        value: "1.0 (5 ธ.ค. 2569)"
+      # อุปกรณ์ทดลองในบ้าน 3D (ไฟ แอร์ ม่าน) สำหรับเดโม — ระบบจริงตั้ง 0
+      - key: RESIDENT_DEMO_DEVICES
+        value: "1"

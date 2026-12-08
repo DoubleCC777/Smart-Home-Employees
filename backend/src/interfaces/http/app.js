@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import path from 'node:path';
+import { attachSocket } from '../realtime/socket.js';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
@@ -11,7 +13,7 @@ import { registerRoutes } from './routes/index.js';
 // รหัสข้อผิดพลาดของ PostgreSQL ที่ควรเป็น 4xx ไม่ใช่ 500
 const PG_STATUS = { '22P02': [400, 'invalid id'], '23503': [400, 'reference not found'], '23505': [409, 'already exists'], '23514': [400, 'invalid value'] };
 
-export async function buildApp({ services, tokens, meta, config }) {
+export async function buildApp({ services, tokens, meta, config, realtime, access }) {
   const { auth } = services;
   const app = Fastify({
     logger: { level: 'warn' },
@@ -30,7 +32,7 @@ export async function buildApp({ services, tokens, meta, config }) {
     if (config.isProd) reply.header('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
     if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store'); // ข้อมูลส่วนตัวห้ามแคช
   });
-  await app.register(rateLimit, { global: false });
+  await app.register(rateLimit, { global: false, errorResponseBuilder: (_req, ctx) => ({ statusCode: 429, message: `ส่งคำขอถี่เกินไป กรุณารอ ${String(ctx.after).replace('minute', 'นาที').replace('second', 'วินาที').replace(/s\b/, '')} แล้วลองใหม่` }) });
 
   // JSON ที่ body ว่าง (เช่นปุ่มอนุมัติ/ลบ) ถือเป็น {}
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => {
@@ -88,12 +90,30 @@ export async function buildApp({ services, tokens, meta, config }) {
   app.get('/api/health', async () => ({ ok: true, time: new Date().toISOString() }));
   await app.register(async (api) => registerRoutes(api, { services, meta, config }), { prefix: '/api' });
 
-  // เสิร์ฟหน้าเว็บที่ build แล้ว (frontend/dist) จากเซิร์ฟเวอร์เดียวกัน
-  if (fs.existsSync(config.webDist)) {
-    await app.register(fastifyStatic, { root: config.webDist });
-    app.setNotFoundHandler((req, reply) => (req.raw.url.startsWith('/api/') || req.method !== 'GET'
-      ? reply.code(404).send({ error: 'not found' })
-      : reply.sendFile('index.html')));
+  // เว็บลูกบ้าน (resident-web/dist) ที่ /resident/
+  const hasResident = fs.existsSync(config.residentDist);
+  if (hasResident) {
+    await app.register(fastifyStatic, { root: config.residentDist, prefix: '/resident/', decorateReply: false });
+    app.get('/resident', (req, reply) => reply.redirect('/resident/'));
   }
+  // เสิร์ฟหน้าเว็บที่ build แล้ว (frontend/dist) จากเซิร์ฟเวอร์เดียวกัน
+  const hasWeb = fs.existsSync(config.webDist);
+  if (hasWeb) await app.register(fastifyStatic, { root: config.webDist });
+  if (hasWeb || hasResident) {
+    // อ่าน index.html ทุกครั้ง (ไฟล์เล็ก) — build เว็บลูกบ้านใหม่แล้วไม่ต้องรีสตาร์ตเซิร์ฟเวอร์
+    const residentIndex = () => { try { return fs.readFileSync(path.join(config.residentDist, 'index.html'), 'utf8'); } catch { return null; } };
+    app.setNotFoundHandler((req, reply) => {
+      const url = req.raw.url;
+      if (url.startsWith('/api/') || req.method !== 'GET') return reply.code(404).send({ error: 'not found' });
+      const html = url.startsWith('/resident/') && !url.startsWith('/resident/assets/') ? residentIndex() : null;
+      if (html) return reply.type('text/html').send(html); // หน้าเว็บลูกบ้านแบบ SPA
+      if (url.startsWith('/resident/')) return reply.code(404).send({ error: 'not found' });
+      if (hasWeb) return reply.sendFile('index.html');
+      return reply.code(404).send({ error: 'not found' });
+    });
+  }
+  // เรียลไทม์สำหรับเว็บลูกบ้าน (Socket.IO ที่ /socket.io)
+  if (realtime && access) attachSocket(app, { tokens, auth, access, bus: realtime, config });
+
   return app;
 }
