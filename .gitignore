@@ -8,3 +8,8 @@ Thumbs.db
 .vscode/
 .idea/
 *.pem
+# ไฟล์ที่ Flutter สร้างเองตอนทำงาน (ไม่ต้องเก็บ)
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/pubspec.lock
