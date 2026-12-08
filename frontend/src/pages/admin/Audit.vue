@@ -93,6 +93,7 @@ const ACTION_TH = {
   "privacy.export": "ขอส่งออกข้อมูลส่วนบุคคล",
   "privacy.delete.request": "ขอลบข้อมูลส่วนบุคคล",
   "privacy.request.reject": "ปฏิเสธคำขอข้อมูลส่วนบุคคล",
+  "privacy.request.create": "บันทึกคำขอข้อมูลส่วนบุคคลแทนผู้ใช้",
   "privacy.request.execute": "ดำเนินการคำขอข้อมูลส่วนบุคคล",
   "export.projects": "ส่งออกรายชื่อสถานที่ (Excel/PDF)",
   "export.houses": "ส่งออกรายชื่อบ้านทั้งหมด (Excel/PDF)",
@@ -136,6 +137,10 @@ const note = (it) => {
     const KIND = { village: "หมู่บ้าน", office: "บริษัท", factory: "โรงงาน", hotel: "โรงแรม", condo: "คอนโด" };
     const which = (kinds || "").split(",").filter(Boolean).map((k) => KIND[k] || k).join(" / ");
     return `ไฟล์ ${fmt === "pdf" ? "PDF" : "Excel"} · ${num(n || 0)} รายการ${which ? ` · ${which}` : ""}`;
+  }
+  if (it.action === "privacy.request.create") {
+    const [k, ...rest] = t.split(":");
+    return `${k === "export" ? "ขอสำเนาข้อมูล" : "ขอลบข้อมูล"} · ${rest.join(":")}`;
   }
   if (it.action === "privacy.consent") {
     const parts = [];

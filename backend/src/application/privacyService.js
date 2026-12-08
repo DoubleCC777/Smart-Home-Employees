@@ -66,10 +66,33 @@ export function createPrivacyService({ ops, users, hasher, access, audit, settin
       return r;
     },
     myRequests: (user) => privacy.myRequests(user.id),
+    async exportForRequest(user, id) {
+      access.requireAdmin(user);
+      const r = await privacy.findRequest(id);
+      if (!r || r.kind !== 'export' || !r.user_id) throw notFound('request not found');
+      const data = await privacy.exportUser(r.user_id);
+      await audit.log(user.id, 'privacy.export', r.user_id);
+      return { exportedAt: new Date().toISOString(), policyVersion: POLICY_VERSION, ...data };
+    },
 
     // ------------------------------------------------------------------ ฝั่งแอดมิน
     async listRequests(user, status) { access.requireAdmin(user); return privacy.listRequests(['pending', 'done', 'rejected'].includes(status) ? status : null); },
     pendingCount: () => privacy.pendingCount(),
+    /** แอดมินบันทึกคำขอแทนผู้ใช้ (ได้รับทางโทรศัพท์ จดหมาย อีเมล หรือที่สำนักงาน) — ลบข้อมูล หรือ ขอสำเนาข้อมูล */
+    async createOnBehalf(user, { userId, kind, reason, channel } = {}) {
+      access.requireAdmin(user);
+      if (!['delete', 'export'].includes(kind)) throw invalid('เลือกประเภทคำขอ');
+      const u = userId && (await users.findById(userId));
+      if (!u) throw invalid('เลือกเจ้าของข้อมูล');
+      if (kind === 'delete' && u.platform_role === 'admin') throw invalid('ลบบัญชีแอดมินผ่านช่องทางนี้ไม่ได้');
+      if (await privacy.openRequest(u.id, kind)) throw invalid('ผู้ใช้นี้มีคำขอประเภทนี้ที่รอดำเนินการอยู่แล้ว');
+      const ch = String(channel || '').trim().slice(0, 60);
+      const why = String(reason || '').trim().slice(0, 440);
+      const text = [ch && `รับเรื่องทาง${ch}`, why].filter(Boolean).join(' · ') || null;
+      const r = await privacy.createRequest({ userId: u.id, email: u.email, kind, reason: text });
+      await audit.log(user.id, 'privacy.request.create', `${kind}:${u.email}`);
+      return r;
+    },
     async resolve(user, id, { action, note } = {}) {
       access.requireAdmin(user);
       const r = await privacy.findRequest(id);
@@ -84,6 +107,12 @@ export function createPrivacyService({ ops, users, hasher, access, audit, settin
       }
       if (action !== 'execute') throw invalid('bad action');
       if (!r.user_id) throw invalid('บัญชีนี้ถูกลบไปแล้ว');
+      // ขอสำเนาข้อมูล: แอดมินดาวน์โหลดไฟล์ข้อมูลของผู้ใช้ส่งให้เจ้าตัว แล้วปิดคำขอ (ไม่ลบอะไร)
+      if (r.kind === 'export') {
+        await privacy.finishRequest(id, 'done', n || 'ส่งสำเนาข้อมูลให้เจ้าของข้อมูลแล้ว', user.id);
+        await audit.log(user.id, 'privacy.request.execute', id);
+        return { ok: true };
+      }
       const target = await users.findById(r.user_id);
       if (!target) throw invalid('ไม่พบบัญชี');
       if (target.platform_role === 'admin') throw forbidden('ลบบัญชีแอดมินผ่านช่องทางนี้ไม่ได้');
