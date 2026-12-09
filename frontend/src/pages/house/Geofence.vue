@@ -35,7 +35,7 @@ onMounted(load);
       <v-card class="pa-4">
         <div class="section-title px-1"><v-icon icon="mdi-map-marker-radius" color="primary" />พื้นที่บ้าน<v-spacer />
           <span v-if="isOwner" class="text-caption" style="opacity:.65">คลิกบนแผนที่เพื่อปักหมุดบ้าน</span></div>
-        <MapPicker :lat="g.lat" :lng="g.lng" :radius="g.radius_m" :editable="isOwner" :height="440" @pick="(p) => { g.lat = p.lat; g.lng = p.lng; }" />
+        <MapPicker :lat="g.lat" :lng="g.lng" :radius="g.radius_m" :editable="isOwner" gmaps :zoom="17" :height="440" @pick="(p) => { g.lat = p.lat; g.lng = p.lng; }" />
         <v-alert v-if="!d.geofence" type="info" variant="tonal" density="compact" class="mt-3">ยังไม่ได้บันทึกพื้นที่ — {{ d.suggested ? 'แสดงตำแหน่งโครงการเป็นค่าเริ่มต้น' : 'ปักหมุดบ้านของคุณ' }}</v-alert>
       </v-card>
     </v-col>
