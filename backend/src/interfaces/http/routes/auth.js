@@ -22,11 +22,22 @@ export function registerAuthRoutes(app, { services, meta, config }) {
   app.get('/legal/privacy', () => privacy.policy());
   app.get('/me/consents', a, (req) => privacy.myConsents(req.user));
   app.post('/me/consents', a, (req) => privacy.setConsents(req.user, req.body));
-  app.get('/me/data-export', { ...a, ...limit(5) }, (req, reply) => privacy.exportMine(req.user).then((d) => reply.header('Content-Disposition', 'attachment; filename="my-data.json"').send(d)));
-  app.post('/me/deletion-request', { ...a, ...limit(5) }, (req) => privacy.requestDeletion(req.user, req.body));
+  // ดาวน์โหลดข้อมูลของฉัน / ขอลบบัญชี: ต้องยืนยัน PIN (เฮดเดอร์ X-Confirm-Pin) เมื่อเว็บพนักงานส่งมา หรือเป็นบัญชีพนักงาน
+  // (เว็บลูกบ้านเดิมยังไม่ได้ส่ง PIN — บัญชีลูกบ้านที่ไม่ส่งเฮดเดอร์จึงยังใช้ได้เหมือนเดิม)
+  const pinIfNeeded = async (req) => {
+    const pin = req.headers['x-confirm-pin'];
+    if (pin !== undefined || ['admin', 'developer'].includes(req.user?.role)) await auth.verifyPin(req.user, pin);
+  };
+  app.get('/me/data-export', { ...a, ...limit(10) }, async (req, reply) => {
+    await pinIfNeeded(req);
+    const d = await privacy.exportMine(req.user);
+    return reply.header('Content-Disposition', 'attachment; filename="my-data.json"').send(d);
+  });
+  app.post('/me/deletion-request', { ...a, ...limit(10) }, async (req) => { await pinIfNeeded(req); return privacy.requestDeletion(req.user, req.body); });
   app.get('/me/data-requests', a, (req) => privacy.myRequests(req.user));
   app.get('/me', a, (req) => auth.me(req.user));
-  app.put('/me', a, (req) => auth.updateMe(req.user, req.body));
+  // แก้ข้อมูลส่วนตัว: ต้องยืนยัน PIN (เหมือนดาวน์โหลด/ขอลบข้อมูล)
+  app.put('/me', { ...a, ...limit(20) }, async (req) => { await pinIfNeeded(req); return auth.updateMe(req.user, req.body); });
   app.post('/me/password', { ...a, ...limit(10) }, (req) => auth.changePassword(req.user, req.body));
 
   // กล่องแจ้งเตือนและช่องทาง

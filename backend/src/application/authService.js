@@ -74,6 +74,9 @@ export function createAuthService({ users, hasher, tokens, audit }) {
         const u = await users.findAuth(user.id);
         if (!(await hasher.verify(String(password || ''), u.password_hash))) throw invalid('รหัสผ่านไม่ถูกต้อง');
       }
+      // PIN ใหม่ต้องไม่ซ้ำกับ PIN เดิม (ตรวจกับค่าที่เก็บไว้จริง ทั้งกรณียืนยันด้วย PIN และด้วยรหัสผ่าน)
+      const cur = await users.findAuth(user.id);
+      if (cur?.pin_hash && (await hasher.verify(String(pin), cur.pin_hash))) throw invalid('PIN ใหม่ต้องไม่ซ้ำกับ PIN เดิม');
       await users.setPin(user.id, await hasher.hash(String(pin)));
       await audit.log(user.id, 'user.pin.set', user.id);
       return { ok: true };
@@ -99,6 +102,7 @@ export function createAuthService({ users, hasher, tokens, audit }) {
     async changePassword(user, { current, next } = {}) {
       const u = await users.findAuth(user.id);
       if (!(await hasher.verify(String(current || ''), u.password_hash))) throw invalid('รหัสผ่านปัจจุบันไม่ถูกต้อง');
+      if (String(next || '') === String(current || '') || (await hasher.verify(String(next || ''), u.password_hash))) throw invalid('รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม');
       if (!strongEnough(next)) throw invalid('รหัสผ่านใหม่ต้องยาวอย่างน้อย 8 ตัว มีทั้งตัวอักษรและตัวเลข และไม่ใช่รหัสที่เดาง่าย');
       await users.setPassword(user.id, await hasher.hash(next), false);
       cache.delete(user.id);

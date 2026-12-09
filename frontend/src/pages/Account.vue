@@ -1,12 +1,14 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue';
-import { get, put, post, del, session, auth } from '../api.js';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { get, put, post, del, session, auth, postWithPin, putWithPin } from '../api.js';
 import { ROLE, dateTime, ago, CHANNEL } from '../lib/format.js';
 import { toast } from '../lib/toast.js';
 import { enablePush, disablePush, currentSubscription, pushSupported } from '../lib/push.js';
 import { canInstall, installed, isIOS, promptInstall } from '../lib/install.js';
 import { toDigits } from '../lib/pinDigits.js';
 import PageHead from '../components/PageHead.vue';
+import Confirm from '../components/Confirm.vue';
+import PinDialog from '../components/PinDialog.vue';
 
 const me = ref({ name: '', phone: '' });
 const pw = ref({ current: '', next: '', confirm: '' });
@@ -23,14 +25,37 @@ const fieldValue = (r) => r.value?.$el?.querySelector('input')?.value || '';
 const cons = ref(null); const myReq = ref([]); const delDlg = ref(false); const delReason = ref('');
 async function loadPrivacy() { try { [cons.value, myReq.value] = await Promise.all([get('/me/consents'), get('/me/data-requests')]); } catch { /* ไม่บล็อกหน้า */ } }
 async function setLocation(v) { try { cons.value = await post('/me/consents', { location: !!v }); toast.ok(v ? 'ยินยอมการใช้ตำแหน่งแล้ว' : 'ถอนความยินยอมการใช้ตำแหน่งแล้ว'); } catch (e) { toast.err(e); await loadPrivacy(); } }
-async function downloadMyData() {
-  try {
-    const r = await fetch('/api/me/data-export', { headers: { Authorization: `Bearer ${session.token}` } });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'ดาวน์โหลดไม่สำเร็จ');
-    const url = URL.createObjectURL(await r.blob()); const a = document.createElement('a'); a.href = url; a.download = 'my-data.json'; a.click(); URL.revokeObjectURL(url);
-  } catch (e) { toast.err(e); }
+// ดาวน์โหลดข้อมูลของฉัน / ขอลบบัญชี: กดยืนยันก่อน แล้วกรอก PIN (หลังบ้านตรวจ PIN จริง)
+const dlConfirm = ref(false);
+const pinOpen = ref(false);
+const pinJob = ref(null);
+function askPin(job) {
+  if (!auth.user?.has_pin) { toast.err('ต้องตั้ง PIN ก่อนจึงจะทำรายการนี้ได้ — ตั้งได้ที่กรอบ "PIN เข้าสู่ระบบ" ด้านล่าง'); return; }
+  pinJob.value = job; pinOpen.value = true;
 }
-async function requestDelete() { busy.value = 'del'; try { await post('/me/deletion-request', { reason: delReason.value }); delDlg.value = false; delReason.value = ''; toast.ok('ส่งคำขอลบข้อมูลแล้ว — ผู้ดูแลจะดำเนินการภายใน 30 วัน'); await loadPrivacy(); } catch (e) { toast.err(e); } finally { busy.value = ''; } }
+function confirmDownload() {
+  dlConfirm.value = false;
+  askPin({ title: 'ดาวน์โหลดข้อมูลของฉัน', subtitle: 'กรอก PIN 6 หลักเพื่อยืนยัน', run: downloadMyData });
+}
+async function downloadMyData(pin) {
+  const r = await fetch('/api/me/data-export', { headers: { Authorization: `Bearer ${session.token}`, 'X-Confirm-Pin': pin } });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'ดาวน์โหลดไม่สำเร็จ'); // PIN ผิด → กล่อง PIN แสดงข้อความ
+  const url = URL.createObjectURL(await r.blob()); const a = document.createElement('a'); a.href = url; a.download = 'my-data.json'; a.click(); URL.revokeObjectURL(url);
+  toast.ok('ดาวน์โหลดข้อมูลแล้ว');
+}
+// ต้องกรอกเหตุผลก่อนส่งคำขอลบ
+const delTried = ref(false);
+const delMiss = computed(() => delTried.value && !String(delReason.value || '').trim());
+function confirmDelete() {
+  delTried.value = true;
+  if (delMiss.value) return;
+  delDlg.value = false;
+  askPin({ title: 'ขอลบบัญชีและข้อมูล', subtitle: 'กรอก PIN 6 หลักเพื่อยืนยันส่งคำขอลบ', run: requestDelete });
+}
+async function requestDelete(pin) {
+  await postWithPin('/me/deletion-request', { reason: delReason.value }, pin);
+  delReason.value = ''; toast.ok('ส่งคำขอลบข้อมูลแล้ว — ผู้ดูแลจะดำเนินการภายใน 30 วัน'); await loadPrivacy();
+}
 const REQ_ST = { pending: ['รอดำเนินการ', 'warning'], done: ['ดำเนินการแล้ว', 'success'], rejected: ['ปฏิเสธ', 'grey'] };
 const pinOk = (v) => /^[0-9]{6}$/.test(v || '');
 const ch = ref(null);
@@ -45,8 +70,13 @@ async function load() {
   ch.value = await get('/me/channels');
   thisDevice.value = !!(await currentSubscription().catch(() => null));
 }
-async function saveMe() { busy.value = 'me'; try { const u = await put('/me', { name: me.value.name, phone: me.value.phone }); session.setUser(u); toast.ok('บันทึกข้อมูลแล้ว'); } catch (e) { toast.err(e); } finally { busy.value = ''; } }
+// บันทึกข้อมูลส่วนตัว: กดยืนยันก่อน แล้วกรอก PIN (หลังบ้านตรวจ PIN จริง)
+const meConfirm = ref(false);
+function confirmSaveMe() { meConfirm.value = false; askPin({ title: 'บันทึกข้อมูลส่วนตัว', subtitle: 'กรอก PIN 6 หลักเพื่อยืนยันการแก้ไข', run: saveMe }); }
+async function saveMe(pin) { const u = await putWithPin('/me', { name: me.value.name, phone: me.value.phone }, pin); session.setUser(u); toast.ok('บันทึกข้อมูลแล้ว'); }
+const curPinErr = ref(''); // ข้อความเมื่อ PIN ปัจจุบันไม่ถูกต้อง
 async function savePin() {
+  curPinErr.value = '';
   const byPin = auth.user?.has_pin && !pinByPassword.value;
   if (byPin) {
     if (!pinOk(pinForm.value.current)) return toast.err('กรอก PIN ปัจจุบัน 6 หลัก');
@@ -64,12 +94,17 @@ async function savePin() {
     localStorage.setItem('sh-pin-user', JSON.stringify({ email: auth.user.email, name: auth.user.name }));
     pinForm.value = { password: '', pin: '', current: '' };
     toast.ok('ตั้ง PIN แล้ว — ครั้งต่อไปเข้าสู่ระบบด้วย PIN ได้เลย');
-  } catch (e) { toast.err(e); } finally { busy.value = ''; }
+  } catch (e) {
+    toast.err(e);
+    // PIN ปัจจุบันผิด / ถูกล็อก → แสดงใต้ช่อง PIN ปัจจุบัน แล้วล้างให้กรอกใหม่ (หลังบ้านไม่เปลี่ยน PIN)
+    if (byPin && /PIN/.test(e.message || '') && !/ไม่ซ้ำ/.test(e.message || '')) { curPinErr.value = e.message; pinForm.value.current = ''; }
+  } finally { busy.value = ''; }
 }
 async function changePw() {
   if (!pw.value.current) pw.value.current = fieldValue(pwCurField);
   if (!pw.value.current) return toast.err('กรอกรหัสผ่านปัจจุบัน');
   if (pw.value.next.length < 8) return toast.err('รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัว');
+  if (pw.value.next === pw.value.current) return toast.err('รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม');
   if (pw.value.next !== pw.value.confirm) return toast.err('รหัสผ่านใหม่ไม่ตรงกัน');
   busy.value = 'pw';
   try { await post('/me/password', { current: pw.value.current, next: pw.value.next }); session.setUser({ must_change_password: false }); pw.value = { current: '', next: '', confirm: '' }; toast.ok('เปลี่ยนรหัสผ่านแล้ว'); }
@@ -152,7 +187,7 @@ onBeforeUnmount(() => clearInterval(poll));
           <v-text-field v-model="me.phone" label="เบอร์โทร" />
           <v-text-field :model-value="me.email" label="อีเมล" disabled />
         </div>
-        <v-btn class="mt-4" color="primary" variant="tonal" :loading="busy === 'me'" @click="saveMe">บันทึก</v-btn>
+        <v-btn class="mt-4" color="primary" variant="tonal" :loading="busy === 'me'" @click="meConfirm = true">บันทึก</v-btn>
       </v-card>
       <v-card class="pa-5 mb-4">
         <div class="section-title"><v-icon icon="mdi-cellphone-arrow-down" color="primary" />ติดตั้งแอปบนมือถือ / คอมพิวเตอร์</div>
@@ -170,19 +205,19 @@ onBeforeUnmount(() => clearInterval(poll));
         <div class="text-caption mb-3" style="opacity:.65">ปิดแล้วระบบจะไม่รับตำแหน่งของคุณ และไม่เปิด-ปิดโหมดบ้านอัตโนมัติจากการเดินทางของคุณ</div>
         <div class="d-flex flex-wrap ga-2">
           <v-btn variant="tonal" prepend-icon="mdi-file-document-outline" href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</v-btn>
-          <v-btn variant="tonal" prepend-icon="mdi-download" @click="downloadMyData">ดาวน์โหลดข้อมูลของฉัน</v-btn>
-          <v-btn variant="tonal" color="error" prepend-icon="mdi-account-remove-outline" :disabled="myReq.some((r) => r.status === 'pending')" @click="delDlg = true">ขอลบบัญชีและข้อมูล</v-btn>
+          <v-btn variant="tonal" prepend-icon="mdi-download" @click="dlConfirm = true">ดาวน์โหลดข้อมูลของฉัน</v-btn>
+          <v-btn variant="tonal" color="error" prepend-icon="mdi-account-remove-outline" :disabled="myReq.some((r) => r.status === 'pending')" @click="delTried = false; delDlg = true">ขอลบบัญชีและข้อมูล</v-btn>
         </div>
         <div v-for="r in myReq.slice(0, 3)" :key="r.id" class="text-caption mt-3">คำขอลบเมื่อ {{ dateTime(r.created_at) }} <v-chip size="x-small" variant="tonal" :color="REQ_ST[r.status][1]">{{ REQ_ST[r.status][0] }}</v-chip><span v-if="r.result_note"> · {{ r.result_note }}</span></div>
       </v-card>
-      <v-dialog v-model="delDlg" max-width="460"><v-card class="pa-5"><div class="text-h6 font-weight-bold mb-2">ขอลบบัญชีและข้อมูล</div><p class="text-body-2" style="opacity:.8">ผู้ดูแลจะตรวจสอบและล้างข้อมูลส่วนบุคคลของคุณภายใน 30 วัน บัญชีจะถูกปิดและเข้าสู่ระบบไม่ได้อีก (เจ้าของบ้านที่ยังมีสมาชิกอื่นต้องโอนสิทธิ์เจ้าของก่อน)</p><v-textarea v-model="delReason" label="เหตุผล (ไม่บังคับ)" rows="2" /><div class="d-flex justify-end ga-2"><v-btn variant="text" @click="delDlg = false">ยกเลิก</v-btn><v-btn color="error" variant="elevated" :loading="busy === 'del'" @click="requestDelete">ส่งคำขอลบ</v-btn></div></v-card></v-dialog>
+      <v-dialog v-model="delDlg" max-width="460"><v-card class="pa-5"><div class="text-h6 font-weight-bold mb-2">ขอลบบัญชีและข้อมูล</div><p class="text-body-2" style="opacity:.8">ผู้ดูแลจะตรวจสอบและล้างข้อมูลส่วนบุคคลของคุณภายใน 30 วัน บัญชีจะถูกปิดและเข้าสู่ระบบไม่ได้อีก (เจ้าของบ้านที่ยังมีสมาชิกอื่นต้องโอนสิทธิ์เจ้าของก่อน)</p><v-textarea v-model="delReason" label="เหตุผล *" rows="2" class="mt-4" :hide-details="!delMiss" :error-messages="delMiss ? ['กรอกเหตุผลที่ขอลบ'] : []" @update:model-value="delTried = false" /><div class="d-flex justify-end ga-2"><v-btn variant="text" @click="delDlg = false">ยกเลิก</v-btn><v-btn color="error" variant="elevated" @click="confirmDelete">ยืนยันส่งคำขอลบ</v-btn></div></v-card></v-dialog>
       <v-card class="pa-5 mb-4">
         <div class="section-title"><v-icon icon="mdi-dialpad" color="primary" />PIN เข้าสู่ระบบ {{ auth.user?.has_pin ? '(ตั้งไว้แล้ว)' : '(ยังไม่ได้ตั้ง)' }}</div>
         <div class="text-caption mb-3" style="opacity:.7">PIN 6 หลักใช้เข้าสู่ระบบครั้งต่อไปบนอุปกรณ์นี้ แทนการกรอกอีเมลและรหัสผ่าน</div>
         <div class="d-flex flex-column ga-3">
-          <v-text-field v-if="auth.user?.has_pin && !pinByPassword" :model-value="pinForm.current" @update:model-value="(v) => (pinForm.current = digits6(v))" label="PIN ปัจจุบัน (ตัวเลข 6 หลัก)" type="password" inputmode="numeric" maxlength="6" name="current-pin" autocomplete="new-password" :readonly="!typed.pinCur" @focus="typed.pinCur = true" />
+          <v-text-field v-if="auth.user?.has_pin && !pinByPassword" :model-value="pinForm.current" @update:model-value="(v) => { pinForm.current = digits6(v); curPinErr = ''; }" :error-messages="curPinErr ? [curPinErr] : []" label="PIN ปัจจุบัน (ตัวเลข 6 หลัก)" type="password" inputmode="numeric" maxlength="6" name="current-pin" autocomplete="new-password" :readonly="!typed.pinCur" @focus="typed.pinCur = true" />
           <v-text-field v-else ref="pinPwField" v-model="pinForm.password" label="รหัสผ่านปัจจุบัน (เพื่อยืนยัน)" type="password" autocomplete="new-password" name="pin-confirm-password" :readonly="!typed.pinPw" @focus="typed.pinPw = true" />
-          <v-text-field :model-value="pinForm.pin" @update:model-value="(v) => (pinForm.pin = digits6(v))" label="PIN ใหม่ (ตัวเลข 6 หลัก)" type="password" inputmode="numeric" maxlength="6" name="new-pin" :rules="[(v) => !v || pinOk(v) || 'ต้องเป็นตัวเลข 6 หลัก']" autocomplete="new-password" />
+          <v-text-field :model-value="pinForm.pin" @update:model-value="(v) => (pinForm.pin = digits6(v))" label="PIN ใหม่ (ตัวเลข 6 หลัก)" type="password" inputmode="numeric" maxlength="6" name="new-pin" :rules="[(v) => !v || pinOk(v) || 'ต้องเป็นตัวเลข 6 หลัก', (v) => !v || !pinForm.current || v !== pinForm.current || 'PIN ใหม่ต้องไม่ซ้ำกับ PIN เดิม']" autocomplete="new-password" />
         </div>
         <v-btn class="mt-4" color="primary" variant="tonal" :loading="busy === 'pin'" :disabled="!pinOk(pinForm.pin)" @click="savePin">{{ auth.user?.has_pin ? 'เปลี่ยน PIN' : 'ตั้ง PIN' }}</v-btn>
         <v-btn v-if="auth.user?.has_pin" class="mt-4 ml-2" variant="text" size="small" @click="pinByPassword = !pinByPassword; pinForm.current = ''; pinForm.password = ''">{{ pinByPassword ? 'ยืนยันด้วย PIN เดิม' : 'ลืม PIN? ยืนยันด้วยรหัสผ่านแทน' }}</v-btn>
@@ -191,11 +226,15 @@ onBeforeUnmount(() => clearInterval(poll));
         <div class="section-title"><v-icon icon="mdi-lock-reset" color="primary" />เปลี่ยนรหัสผ่าน</div>
         <div class="d-flex flex-column ga-3">
           <v-text-field ref="pwCurField" v-model="pw.current" label="รหัสผ่านปัจจุบัน" type="password" autocomplete="new-password" name="change-current-password" :readonly="!typed.pwCur" @focus="typed.pwCur = true" />
-          <v-text-field v-model="pw.next" label="รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)" type="password" autocomplete="new-password" />
+          <v-text-field v-model="pw.next" label="รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)" :rules="[(v) => !v || !pw.current || v !== pw.current || 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม']" type="password" autocomplete="new-password" />
           <v-text-field v-model="pw.confirm" label="ยืนยันรหัสผ่านใหม่" type="password" autocomplete="new-password" />
         </div>
         <v-btn class="mt-4" color="primary" variant="tonal" :loading="busy === 'pw'" :disabled="pw.next.length < 8" @click="changePw">เปลี่ยนรหัสผ่าน</v-btn>
       </v-card>
     </v-col>
   </v-row>
+  <Confirm v-model="meConfirm" title="บันทึกข้อมูลส่วนตัว" color="primary" :text="`บันทึกชื่อ ${me?.name || '-'} และเบอร์โทร ${me?.phone || '-'}`" confirm-text="ยืนยัน" @confirm="confirmSaveMe" />
+  <Confirm v-model="dlConfirm" title="ดาวน์โหลดข้อมูลของฉัน" color="primary" text="ดาวน์โหลดไฟล์ข้อมูลส่วนบุคคลทั้งหมดของคุณ — ไฟล์มีข้อมูลส่วนตัว เก็บรักษาให้ดี" confirm-text="ยืนยัน" @confirm="confirmDownload" />
+  <!-- กรอก PIN ยืนยัน: หลังบ้านตรวจ PIN จริง · ผิด = ขึ้นข้อความให้กรอกใหม่ -->
+  <PinDialog v-model="pinOpen" :title="pinJob?.title" :subtitle="pinJob?.subtitle" :action="(pin) => pinJob.run(pin)" />
 </template>

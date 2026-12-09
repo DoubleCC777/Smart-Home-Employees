@@ -1,5 +1,5 @@
 <script setup>
-// แถบข้างแบบกระจก: ย่อเหลือไอคอน/ขยายเต็ม · ค้นหาเมนู (Ctrl+K) · กลุ่มเมนูย่อย · ไฮไลต์เลื่อนตามหน้า
+// แถบข้างแบบกระจก: ย่อเหลือไอคอน/ขยายเต็ม · กลุ่มเมนูย่อย · ไฮไลต์เลื่อนตามหน้า
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { avatarFor } from '../lib/avatar.js';
@@ -112,11 +112,6 @@ const initial = computed(() => (props.user?.name || '?').replace(/^คุณ/, '
       <v-btn v-if="mobile" icon="mdi-close" variant="text" size="small" @click="emit('update:open', false)" />
     </div>
 
-    <label class="sb-search" @click="mini && focusSearch()" @mouseenter="showTip($event, 'ค้นหาเมนู (Ctrl+K)')" @mouseleave="hideTip">
-      <v-icon icon="mdi-magnify" size="18" />
-      <input ref="searchEl" v-model="q" type="search" name="menu-search" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" placeholder="ค้นหาเมนู" @keydown.enter="onSearchEnter" @keydown.esc="q = ''; searchEl.blur()" />
-      <kbd>Ctrl K</kbd>
-    </label>
 
     <nav ref="body" class="sb-body" @scroll="hideTip">
       <div class="sb-ind" :style="{ top: `${ind.top}px`, left: `${ind.left}px`, width: `${ind.width}px`, height: `${ind.height}px`, opacity: ind.show ? 1 : 0 }" />

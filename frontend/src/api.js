@@ -48,6 +48,8 @@ export const del = (path) => api(path, 'DELETE');
 export const delWithPin = (path, pin) => send(path, 'DELETE', undefined, { 'X-Confirm-Pin': pin });
 /** POST โดยแนบ PIN ยืนยัน — เช่น บันทึกแพ็กเกจ */
 export const postWithPin = (path, body, pin) => send(path, 'POST', JSON.stringify(body || {}), { 'Content-Type': 'application/json', 'X-Confirm-Pin': pin });
+/** PUT โดยแนบ PIN ยืนยัน — เช่น บันทึกข้อมูลส่วนตัว */
+export const putWithPin = (path, body, pin) => send(path, 'PUT', JSON.stringify(body || {}), { 'Content-Type': 'application/json', 'X-Confirm-Pin': pin });
 
 export function qs(o) {
   return new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)])).toString();

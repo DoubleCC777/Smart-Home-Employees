@@ -123,7 +123,7 @@ async function openBell() { try { latest.value = (await get('/me/inbox', { limit
 async function readAll() { unread.value = (await post('/me/inbox/read')).unread; latest.value = latest.value.map((n) => ({ ...n, readAt: new Date() })); }
 
 function onKey(e) {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && loggedIn.value && !bare.value) { e.preventDefault(); sidebar.value?.focusSearch(); }
+  // (ช่องค้นหาเมนูถูกเอาออกแล้ว — ไม่มีปุ่มลัด Ctrl+K)
 }
 onMounted(() => {
   poll(); loadCounts(); timer = setInterval(poll, 20000); timer2 = setInterval(loadCounts, 30000);
@@ -180,7 +180,6 @@ const initial = computed(() => (auth.user?.name || '?').replace(/^คุณ/, ''
             </nav>
             <v-spacer />
             <div class="icongroup">
-              <v-btn icon variant="text" size="small" aria-label="ค้นหาเมนู" @click="sidebar?.focusSearch()"><v-icon icon="mdi-magnify" size="20" /></v-btn>
               <v-menu location="bottom end" offset="10" :close-on-content-click="false" @update:model-value="(v) => v && openBell()">
                 <template #activator="{ props }">
                   <v-btn v-bind="props" icon variant="text" size="small" aria-label="การแจ้งเตือน">
