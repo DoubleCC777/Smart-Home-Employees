@@ -14,11 +14,13 @@ import StatCard from "../../components/StatCard.vue";
 import Chart from "../../components/Chart.vue";
 import CountUp from "../../components/CountUp.vue";
 import { auth } from "../../api.js";
+import { useLiveDevices } from '../../lib/realtime.js';
 
 const s = ref(null);
 const meta = ref(null);
 const cfg = ref(null);
 const pkgs = ref([]);
+useLiveDevices(async () => { s.value = await get("/admin/stats"); }); // ตัวเลขอุปกรณ์อัปเดตทันที
 onMounted(async () => {
   [s.value, meta.value, cfg.value, pkgs.value] = await Promise.all([
     get("/admin/stats"),

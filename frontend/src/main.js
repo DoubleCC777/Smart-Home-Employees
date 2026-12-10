@@ -43,6 +43,7 @@ const routes = [
   { path: '/privacy', component: () => import('./pages/Privacy.vue'), meta: { public: true, bare: true } },
   { path: '/', component: () => import('./pages/Home.vue') },
   { path: '/inbox', component: () => import('./pages/Inbox.vue') },
+  { path: '/bills', component: () => import('./pages/MyInvoices.vue') }, // ใบแจ้งหนี้ของเจ้าของบ้าน
   { path: '/account', component: () => import('./pages/Account.vue') },
   {
     path: '/house/:id', component: H, children: [
@@ -89,6 +90,8 @@ router.beforeEach((to) => {
   if (!session.token && !to.meta.public) return { path: '/login', query: to.fullPath !== '/' ? { next: to.fullPath } : {} };
   if (to.meta.admin && role !== 'admin') return '/';
   if (to.meta.manager && !['admin', 'developer'].includes(role)) return '/';
+  // บัญชีแอดมิน (พนักงาน) ไม่ผูกกับบ้าน: หน้า บ้านของฉัน / ลูกบ้าน / ใบแจ้งหนี้ส่วนตัว -> ไปแดชบอร์ด
+  if (role === 'admin' && (to.path === '/' || ['/household', '/bills'].includes(to.path))) return '/admin';
   return true;
 });
 

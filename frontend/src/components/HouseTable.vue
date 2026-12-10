@@ -7,6 +7,7 @@ import { HOUSE_STATUS, HOUSE_TYPE, SUB_STATUS, MODE } from '../lib/format.js';
 import { useServerTable } from '../lib/useServerTable.js';
 import Chip from './Chip.vue';
 import HouseForm from './HouseForm.vue';
+import { useLiveDevices } from '../lib/realtime.js';
 
 // big: หน้า "บ้านทั้งหมด" — ล็อก 10 รายการต่อหน้า และแถว/ตัวอักษรใหญ่ขึ้น
 const props = defineProps({ projectId: String, big: Boolean });
@@ -15,7 +16,8 @@ const projects = ref([]); const packages = ref([]);
 const filters = ref({ q: '', projectId: props.projectId || null, status: null, packageId: null, owner: null });
 const t = useServerTable('/manage/houses', filters, props.big ? { size: 10 } : undefined);
 const edit = ref(false); const editing = ref(null);
-defineExpose({ reload: () => t.load(), filters }); // filters: ให้หน้าแม่ใช้ส่งออก Excel/PDF ตามตัวกรองเดียวกัน
+defineExpose({ reload: () => t.load(), filters });
+useLiveDevices(() => t.load()); // จำนวนอุปกรณ์ออนไลน์ในตารางบ้านอัปเดตทันที // filters: ให้หน้าแม่ใช้ส่งออก Excel/PDF ตามตัวกรองเดียวกัน
 onMounted(async () => { if (!props.projectId) projects.value = await get('/projects'); packages.value = await get('/packages'); });
 const headers = [
   { title: 'ยูนิต', key: 'unit_no', sortable: false }, ...(props.projectId ? [] : [{ title: 'โครงการ', key: 'project', sortable: false }]),

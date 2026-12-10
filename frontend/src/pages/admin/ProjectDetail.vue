@@ -14,6 +14,7 @@ import HouseForm from "../../components/HouseForm.vue";
 import ProjectForm from "../../components/ProjectForm.vue";
 import Confirm from "../../components/Confirm.vue";
 import { kindOf, groupOfKind, GROUP_PATH, UNIT_TYPES } from "../../lib/places.js";
+import { useLiveDevices } from '../../lib/realtime.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -93,6 +94,7 @@ const preview = computed(() => {
   return `${f(b.from)}, ${f(Number(b.from) + 1)} … ${f(b.to)} (${Math.max(0, b.to - b.from + 1)} ${K.value.count})`;
 });
 onMounted(load);
+useLiveDevices(() => load()); // ตัวเลขอุปกรณ์ออนไลน์/ออฟไลน์อัปเดตทันที
 </script>
 
 <template>

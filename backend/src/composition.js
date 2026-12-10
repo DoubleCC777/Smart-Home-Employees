@@ -76,9 +76,9 @@ export async function compose(config) {
     backup: createBackupService({ ops, mongoBackup: docs.kind === 'mongodb' ? createMongoBackup() : null, config, access, audit }),
     houses: createHouseService({ repos, docs, access, audit, events, energy, billing }),
     invitations: createInvitationService({ invitations, memberships, projects, access, tokens, qr, audit, billing: repos.billing }),
-    devices: createDeviceService({ devices, billing, access, audit, events, commands: ops.commands, settings, users }),
+    devices: createDeviceService({ devices, billing, access, audit, events, commands: ops.commands, settings, users, notify: (h, p) => realtime.houseDevice(h, p) }),
     rules: createRuleService({ rules, access, audit }),
-    billing: createBillingService({ billing, projects, access, audit, settings }),
+    billing: createBillingService({ billing, projects, access, audit, settings, qr }),
     geofence: createGeofenceService({ geofences, presence, projects, users, access, events, audit, hasLocationConsent: (id) => privacy.hasLocationConsent(id) }),
     admin: createAdminService({ repos, docs, access, hasher, auth, notifications }),
   };

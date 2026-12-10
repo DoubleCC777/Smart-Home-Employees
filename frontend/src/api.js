@@ -43,7 +43,7 @@ export const api = (path, method = 'GET', body) =>
 export const get = (path, query) => api(query ? `${path}?${qs(query)}` : path);
 export const post = (path, body) => api(path, 'POST', body || {});
 export const put = (path, body) => api(path, 'PUT', body || {});
-export const del = (path) => api(path, 'DELETE');
+export const del = (path, body) => api(path, 'DELETE', body); // body: เช่น { reason } ตอนลบบ้าน
 /** ลบโดยแนบ PIN ยืนยัน (เฮดเดอร์ X-Confirm-Pin) — ใช้กับรายการสำคัญ เช่น ลบไฟล์สำรอง */
 export const delWithPin = (path, pin) => send(path, 'DELETE', undefined, { 'X-Confirm-Pin': pin });
 /** POST โดยแนบ PIN ยืนยัน — เช่น บันทึกแพ็กเกจ */

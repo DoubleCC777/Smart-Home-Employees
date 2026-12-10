@@ -138,19 +138,24 @@ export function createPostgresRepositories(db) {
          pk.name AS package, s.status AS sub_status
        FROM houses h LEFT JOIN subscriptions s ON s.house_id=h.id LEFT JOIN packages pk ON pk.id=s.package_id
        WHERE project_id=$1 ORDER BY h.zone NULLS FIRST, h.unit_no`, [projectId])),
-    searchHouses({ q: text, projectId, status, packageId, owner, managerId, page, size }) {
+    searchHouses({ q: text, projectId, status, packageId, owner, residents, managerId, page, size }) {
       const b = builder();
-      if (text) { const v = like(text); b.add('(h.unit_no ILIKE ? OR coalesce(h.house_no,\'\') ILIKE ? OR coalesce(h.meter_no,\'\') ILIKE ? OR coalesce(ou.name,\'\') ILIKE ?)', v, v, v, v); }
+      if (text) { const v = like(text); b.add('(h.unit_no ILIKE ? OR coalesce(h.house_no,\'\') ILIKE ? OR coalesce(h.meter_no,\'\') ILIKE ? OR coalesce(ou.name,\'\') ILIKE ? OR p.name ILIKE ?)', v, v, v, v, v); }
       if (projectId) b.add('h.project_id = ?', projectId);
       if (status) b.add('h.status = ?', status);
       if (packageId === 'none') b.add('s.id IS NULL'); else if (packageId) b.add('s.package_id = ?', packageId);
       if (owner === 'yes') b.add('ou.id IS NOT NULL'); if (owner === 'no') b.add('ou.id IS NULL');
+      // หน้า ลูกบ้าน: มีคนอยู่ / มีคำขอรออนุมัติ
+      if (residents === 'yes') b.add("EXISTS (SELECT 1 FROM memberships mm WHERE mm.house_id=h.id AND mm.status='active')");
+      if (residents === 'pending') b.add("EXISTS (SELECT 1 FROM memberships mm WHERE mm.house_id=h.id AND mm.status='pending')");
       if (managerId) b.add(managesSql, managerId, managerId);
       return paged(`SELECT h.id,h.unit_no,h.house_no,h.zone,h.house_type,h.area_sqm,h.status,h.tariff,h.solar_kwp,h.security_mode,h.created_at,
           p.id AS project_id, p.name AS project, pk.name AS package, s.status AS sub_status, s.expires_at AS sub_expires,
           ou.name AS owner_name, ou.phone AS owner_phone,
           (SELECT count(*) FROM devices d WHERE d.house_id=h.id)::int AS devices,
-          (SELECT count(*) FROM devices d WHERE d.house_id=h.id AND d.status='online')::int AS devices_online
+          (SELECT count(*) FROM devices d WHERE d.house_id=h.id AND d.status='online')::int AS devices_online,
+          (SELECT count(*) FROM memberships mm WHERE mm.house_id=h.id AND mm.status='active')::int AS members,
+          (SELECT count(*) FROM memberships mm WHERE mm.house_id=h.id AND mm.status='pending')::int AS members_pending
         FROM houses h JOIN projects p ON p.id=h.project_id
         LEFT JOIN subscriptions s ON s.house_id=h.id LEFT JOIN packages pk ON pk.id=s.package_id
         LEFT JOIN LATERAL (SELECT u.id,u.name,u.phone FROM memberships m JOIN users u ON u.id=m.user_id
@@ -208,6 +213,8 @@ export function createPostgresRepositories(db) {
       `SELECT count(*) c FROM memberships WHERE house_id=$1 AND (expires_at IS NULL OR expires_at > now())
        AND status = ANY($2::text[])`, [houseId, withPending ? ['active', 'pending'] : ['active']])),
     countActive: (houseId) => count(q("SELECT count(*) c FROM memberships WHERE house_id=$1 AND status='active'", [houseId])),
+    /** เจ้าของบ้านที่ใช้งานอยู่ (ใช้บังคับ: บ้านต้องมีเจ้าของก่อนจึงจะมีลูกบ้านได้) */
+    countOwners: (houseId) => count(q("SELECT count(*) c FROM memberships WHERE house_id=$1 AND role='owner' AND status='active' AND (expires_at IS NULL OR expires_at > now())", [houseId])),
   };
 
   const invitations = {
@@ -222,18 +229,27 @@ export function createPostgresRepositories(db) {
   };
 
   // ---------------------------------------------------------------- อุปกรณ์
-  const DEVICE_COLS = 'id,house_id,kind,name,model,serial,firmware,location,ip,status,state,last_seen,created_at';
-  const DEVICE_FIELDS = ['kind', 'name', 'model', 'serial', 'firmware', 'location', 'ip', 'stream_url', 'status'];
+  const DEVICE_COLS = 'id,house_id,kind,name,model,serial,firmware,location,ip,status,state,last_seen,created_at,show_control';
+  const DEVICE_FIELDS = ['kind', 'name', 'model', 'serial', 'firmware', 'location', 'ip', 'stream_url', 'status', 'show_control'];
   const devices = {
     list: (houseId) => many(q(`SELECT ${DEVICE_COLS} FROM devices WHERE house_id=$1 ORDER BY kind, created_at`, [houseId])),
-    create: (f) => one(q(`INSERT INTO devices(house_id,kind,name,stream_url,model,serial,firmware,location,ip,status,last_seen)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING ${DEVICE_COLS}`,
-    [f.houseId, f.kind, f.name, f.streamUrl ?? null, f.model ?? null, f.serial ?? null, f.firmware ?? null, f.location ?? null, f.ip ?? null, f.status ?? 'offline', f.lastSeen ?? null])),
+    create: (f) => one(q(`INSERT INTO devices(house_id,kind,name,stream_url,model,serial,firmware,location,ip,status,last_seen,show_control)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING ${DEVICE_COLS}`,
+    [f.houseId, f.kind, f.name, f.streamUrl ?? null, f.model ?? null, f.serial ?? null, f.firmware ?? null, f.location ?? null, f.ip ?? null, f.status ?? 'offline', f.lastSeen ?? null, f.showControl ?? true])),
     update: (id, f) => patch('devices', id, f, DEVICE_FIELDS, DEVICE_COLS),
     findById: (id) => one(q(`SELECT ${DEVICE_COLS} FROM devices WHERE id=$1`, [id])),
     remove: (id) => q('DELETE FROM devices WHERE id=$1', [id]),
-    heartbeat: (id) => q("UPDATE devices SET status='online', last_seen=now() WHERE id=$1", [id]),
-    touchOnline: () => q("UPDATE devices SET last_seen=now() WHERE status='online'"),
+    // อุปกรณ์ที่เปิด/ปิดได้ (ไฟ ปลั๊ก/สวิตช์ ไซเรน): สั่งปิดอยู่ = แสดงเป็นออฟไลน์ทั้งระบบ · เปิด = ออนไลน์
+    heartbeat: (id) => q(`UPDATE devices SET last_seen=now(),
+      status=CASE WHEN kind IN ('light','switch','siren','ac','fan','curtain','pump','heater','gate') AND (state->>'on') IS DISTINCT FROM 'true' THEN 'offline'
+        WHEN kind='lock' AND (state->>'locked') IS DISTINCT FROM 'true' THEN 'offline' ELSE 'online' END WHERE id=$1`, [id]),
+    touchOnline: async () => {
+      await q("UPDATE devices SET status='offline' WHERE status='online' AND kind IN ('light','switch','siren','ac','fan','curtain','pump','heater','gate') AND (state->>'on') IS DISTINCT FROM 'true'");
+      await q("UPDATE devices SET status='offline' WHERE status='online' AND kind='lock' AND (state->>'locked') IS DISTINCT FROM 'true'"); // ประตูไม่ได้ล็อก = ออฟไลน์
+      await q("UPDATE devices SET last_seen=now() WHERE status='online'");
+    },
+    /** หลังสั่งเปิด/ปิดสำเร็จ: เปิด -> ออนไลน์ · ปิด -> ออฟไลน์ */
+    setPower: (id, on) => q(`UPDATE devices SET status=$2, last_seen=CASE WHEN $2='online' THEN now() ELSE last_seen END WHERE id=$1`, [id, on ? 'online' : 'offline']),
     countCameras: (houseId) => count(q("SELECT count(*) c FROM devices WHERE house_id=$1 AND kind IN ('camera','doorbell')", [houseId])),
     /** กล้องที่ไม่ส่งสัญญาณเกินกำหนด -> ออฟไลน์ (คืนรายการที่เพิ่งเปลี่ยนสถานะ) */
     markStale: (minutes) => many(q(`UPDATE devices SET status='offline'
@@ -273,19 +289,40 @@ export function createPostgresRepositories(db) {
     getSubscription: (houseId) => one(q(
       `SELECT s.*, p.name AS package, p.price_month, p.camera_limit, p.video_days, p.member_limit, p.features
        FROM subscriptions s JOIN packages p ON p.id=s.package_id WHERE s.house_id=$1`, [houseId])),
-    setSubscription: ({ houseId, packageId, status, expiresAt }) => one(q(
-      `INSERT INTO subscriptions(house_id,package_id,status,expires_at) VALUES ($1,$2,$3,$4)
-       ON CONFLICT (house_id) DO UPDATE SET package_id=$2, status=$3, expires_at=$4 RETURNING *`, [houseId, packageId, status, expiresAt])),
+    // วันเริ่มใช้แพ็กเกจ (started_at) = วันตัดรอบบิลทุกเดือน: ระบุเองได้ · ไม่ระบุ → เปลี่ยนแพ็กเกจหรือเพิ่งเปิดใช้งาน = วันนี้ · อื่น ๆ คงวันเดิม
+    setSubscription: ({ houseId, packageId, status, expiresAt, startedAt = null }) => one(q(
+      `INSERT INTO subscriptions(house_id,package_id,status,expires_at,started_at) VALUES ($1,$2,$3,$4,coalesce($5::timestamptz, now()))
+       ON CONFLICT (house_id) DO UPDATE SET package_id=$2, status=$3, expires_at=$4,
+         started_at=CASE WHEN $5::timestamptz IS NOT NULL THEN $5::timestamptz
+           WHEN subscriptions.package_id <> $2 OR (subscriptions.status <> 'active' AND $3 = 'active') THEN now()
+           ELSE subscriptions.started_at END RETURNING *`, [houseId, packageId, status, expiresAt, startedAt])),
+    /** บ้านที่ใช้แพ็กเกจแบบเสียเงินอยู่ — ใช้ออกบิลอัตโนมัติตามวันเริ่มใช้ */
+    // บ้านที่เจ้าของเป็นบัญชีแอดมิน (ให้พนักงานใช้) ไม่ออกใบแจ้งหนี้
+    cycleSubscriptions: () => many(q(`SELECT s.house_id, s.started_at, s.expires_at, p.name AS package_name, p.price_month FROM subscriptions s
+      JOIN packages p ON p.id=s.package_id WHERE s.status='active' AND p.price_month > 0 AND NOT EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id
+        WHERE m.house_id=s.house_id AND m.role='owner' AND m.status='active' AND u.platform_role='admin')`)),
+    adminOwned: async (houseId) => !!(await one(q(`SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id
+      WHERE m.house_id=$1 AND m.role='owner' AND m.status='active' AND u.platform_role='admin' LIMIT 1`, [houseId]))),
+    extendSubscription: (houseId, until) => q('UPDATE subscriptions SET expires_at=greatest(coalesce(expires_at, $2::timestamptz), $2::timestamptz) WHERE house_id=$1', [houseId, until]),
+    /** ใบแจ้งหนี้ของทุกบ้านที่ผู้ใช้เป็นเจ้าของบ้าน (เมนู "ใบแจ้งหนี้" ส่วนตัว) */
+    ownerInvoices: (userId) => many(q(`SELECT i.*, h.unit_no, p.name AS project FROM invoices i
+      JOIN houses h ON h.id=i.house_id JOIN projects p ON p.id=h.project_id
+      WHERE i.status <> 'void' AND EXISTS (SELECT 1 FROM memberships m WHERE m.house_id=i.house_id AND m.user_id=$1 AND m.role='owner' AND m.status='active')
+      ORDER BY i.period DESC, i.created_at DESC, i.no DESC LIMIT 200`, [userId])),
     activePlan: (houseId) => one(q(
       `SELECT p.camera_limit, p.video_days, p.member_limit, p.name FROM subscriptions s JOIN packages p ON p.id=s.package_id
        WHERE s.house_id=$1 AND s.status IN ('active','trial')`, [houseId])),
     billableSubscriptions: () => many(q(`SELECT s.house_id, p.name AS package_name, p.price_month FROM subscriptions s
-      JOIN packages p ON p.id=s.package_id WHERE s.status='active' AND p.price_month > 0`)),
+      JOIN packages p ON p.id=s.package_id WHERE s.status='active' AND p.price_month > 0 AND NOT EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id
+        WHERE m.house_id=s.house_id AND m.role='owner' AND m.status='active' AND u.platform_role='admin')`)),
 
-    nextInvoiceSeq: async (period) => (await count(q('SELECT count(*) c FROM invoices WHERE period=$1', [period]))) + 1,
-    createInvoice: (f) => one(q(`INSERT INTO invoices(no,house_id,package_name,period,amount,vat,total,status,due_date,paid_at,pay_method)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (house_id, period) DO NOTHING RETURNING *`,
-    [f.no, f.houseId, f.packageName, f.period, f.amount, f.vat, f.total, f.status ?? 'issued', f.dueDate, f.paidAt ?? null, f.payMethod ?? null])),
+    // เลขถัดไป = เลขท้ายสูงสุดของงวด + 1 (ไม่ชนเลขเดิม แม้จะมีใบที่ถูกลบหรือออกหลายแบบในงวดเดียวกัน)
+    nextInvoiceSeq: async (period) => (await count(q("SELECT coalesce(max(substring(no from '([0-9]+)$')::int), 0) c FROM invoices WHERE period=$1", [period]))) + 1,
+    createInvoice: (f) => one(q(`INSERT INTO invoices(no,house_id,package_name,period,amount,vat,total,status,due_date,paid_at,pay_method,pay_ref,note,kind,description)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (house_id, period) WHERE kind='package' DO NOTHING RETURNING *`,
+    [f.no, f.houseId, f.packageName, f.period, f.amount, f.vat, f.total, f.status ?? 'issued', f.dueDate, f.paidAt ?? null, f.payMethod ?? null,
+      f.payRef ?? null, f.note ?? null, f.kind ?? 'package', f.description ?? null])),
+    findPackageInvoice: (houseId, period) => one(q("SELECT id, no FROM invoices WHERE house_id=$1 AND period=$2 AND kind='package'", [houseId, period])),
     searchInvoices({ q: text, status, period, projectId, houseId, page, size }) {
       const b = builder();
       if (text) { const v = like(text); b.add('(i.no ILIKE ? OR h.unit_no ILIKE ? OR coalesce(ou.name,\'\') ILIKE ?)', v, v, v); }

@@ -7,10 +7,12 @@ import StatCard from '../../components/StatCard.vue';
 import Chart from '../../components/Chart.vue';
 import MediaViewer from '../../components/MediaViewer.vue';
 
+import { useLiveDevices } from '../../lib/realtime.js';
 const { id, role } = inject('house');
 const d = ref(null); const viewer = ref(null); const sim = ref(false);
 async function load() { d.value = await get(`/houses/${id}/dashboard`); }
 onMounted(load);
+useLiveDevices(() => load(), id); // อุปกรณ์เปลี่ยน → อัปเดตทันที
 const todayTotal = computed(() => Object.values(d.value?.events.today || {}).reduce((a, b) => a + b, 0));
 const SIM = [['person_dwell', 'คนยืนหน้าบ้านนาน'], ['parcel', 'พัสดุมาส่ง'], ['vehicle', 'รถจอดหน้าบ้าน'], ['person', 'พบบุคคล'], ['pet', 'พบสัตว์']];
 async function simulate(type) {

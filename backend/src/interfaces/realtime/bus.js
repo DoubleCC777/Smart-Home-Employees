@@ -9,5 +9,16 @@ export function createRealtimeBus() {
     toHouse(houseId, event, payload) {
       if (io && houseId) io.to(`house:${houseId}`).emit(event, payload);
     },
+    /** ส่งไปทุกเครื่องของพนักงาน (แอดมิน/นิติบุคคล) — ใช้อัปเดตหน้ารวมอุปกรณ์/บ้านทันที */
+    toStaff(event, payload) {
+      if (io) io.to('staff').emit(event, payload);
+    },
+    /** สถานะอุปกรณ์ในบ้านเปลี่ยน (เปิด/ปิด ออนไลน์/ออฟไลน์ เพิ่ม/ลบ) → ทุกหน้าที่เปิดอยู่โหลดใหม่เอง */
+    houseDevice(houseId, payload) {
+      if (!io || !houseId) return;
+      const p = { house_id: houseId, ...payload };
+      io.to(`house:${houseId}`).emit('house-device', p);
+      io.to('staff').emit('house-device', p);
+    },
   };
 }

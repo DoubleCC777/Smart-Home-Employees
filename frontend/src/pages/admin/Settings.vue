@@ -205,6 +205,10 @@ onMounted(() => {
           <v-col cols="12" sm="6"
             ><v-text-field v-model="s.company.bank" label="บัญชีรับชำระ"
           /></v-col>
+          <v-col cols="12" sm="6"
+            ><v-text-field v-model="s.company.promptpay" label="รหัสพร้อมเพย์ (สร้าง QR ชำระเงินในใบแจ้งหนี้)"
+              hint="เบอร์มือถือ 10 หลัก หรือเลขผู้เสียภาษี 13 หลัก · เว้นว่าง = ใช้ QR ตัวอย่าง" persistent-hint
+          /></v-col>
         </v-row>
         <v-btn
           class="mt-4"

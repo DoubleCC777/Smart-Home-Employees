@@ -4,7 +4,7 @@ import { useRouter, useRoute } from 'vue-router';
 import { useDisplay, useTheme } from 'vuetify';
 import { auth, session, get, post } from './api.js';
 import { avatarFor } from './lib/avatar.js';
-import { ROLE, ago, eventStyle } from './lib/format.js';
+import { ROLE, HOUSE_ROLE, ago, eventStyle } from './lib/format.js';
 import { toast } from './lib/toast.js';
 import { applyTheme } from './lib/theme.js';
 import { canInstall, installed, isIOS, promptInstall } from './lib/install.js';
@@ -18,6 +18,24 @@ const dark = computed(() => vtheme.global.current.value.dark);
 const toggleTheme = () => applyTheme(vtheme, dark.value ? 'light' : 'dark');
 
 const role = computed(() => auth.user?.platform_role);
+// ป้ายบทบาทที่มุมขวาบน/เมนูผู้ใช้: แอดมิน · นิติบุคคล · ผู้ใช้ทั่วไปแสดงสิทธิ์ในบ้าน (เจ้าของบ้าน > ลูกบ้าน > ผู้เข้าชั่วคราว)
+const houseRole = ref(null);
+// เจ้าของบ้าน (ทุกบทบาทระบบ) เห็นเมนู "ใบแจ้งหนี้" ในหมวดส่วนตัว + ตัวเลขบิลรอชำระ
+const ownsHouse = ref(false); const billsDue = ref(0);
+async function loadHouseRole() {
+  houseRole.value = null; ownsHouse.value = false; billsDue.value = 0;
+  if (!auth.token) return;
+  try {
+    const hs = (await get('/me/houses')).filter((h) => h.status === 'active');
+    // บัญชีแอดมิน (ให้พนักงานใช้) ไม่มีค่าใช้จ่าย -> ไม่มีเมนู/แท็บ ใบแจ้งหนี้
+    ownsHouse.value = role.value !== 'admin' && hs.some((h) => h.role === 'owner');
+    if (ownsHouse.value) billsDue.value = (await get('/me/invoices')).filter((i) => ['issued', 'overdue'].includes(i.status)).length;
+    if (role.value !== 'user') return;
+    houseRole.value = ['owner', 'member', 'guest'].find((r) => hs.some((h) => h.role === r)) || null;
+  } catch { /* ใช้ป้ายเดิม */ }
+}
+watch(() => auth.token, loadHouseRole, { immediate: true });
+const roleLabel = computed(() => (role.value === 'developer' ? 'นิติบุคคล' : role.value === 'user' && houseRole.value ? HOUSE_ROLE[houseRole.value] : ROLE[role.value]));
 const loggedIn = computed(() => !!auth.token);
 const bare = computed(() => route.meta.bare);
 const mobile = computed(() => !mdAndUp.value);
@@ -41,9 +59,11 @@ async function loadCounts() {
 
 const sections = computed(() => {
   const me = { title: 'ส่วนตัว', items: [
-    { title: 'บ้านของฉัน', icon: 'mdi-home-variant-outline', to: '/', exact: true, also: '/house/' },
-    { title: 'ลูกบ้าน', icon: 'mdi-account-multiple-outline', to: '/household' },
+    // แอดมินไม่มีเมนู บ้านของฉัน (ผู้ใช้ทั่วไป/นิติบุคคลยังมี)
+    ...(role.value === 'admin' ? [] : [{ title: 'บ้านของฉัน', icon: 'mdi-home-variant-outline', to: '/', exact: true, also: '/house/' }]),
+    ...(role.value === 'admin' ? [] : [{ title: 'ลูกบ้าน', icon: 'mdi-account-multiple-outline', to: '/household' }]),
     { title: 'กล่องแจ้งเตือน', icon: 'mdi-bell-outline', to: '/inbox', count: unread.value, hot: true },
+    ...(ownsHouse.value ? [{ title: 'ใบแจ้งหนี้', icon: 'mdi-receipt-text-outline', to: '/bills', count: billsDue.value, hot: true }] : []),
     { title: 'บัญชีและช่องทางแจ้งเตือน', icon: 'mdi-account-cog-outline', to: '/account' },
   ] };
   if (role.value === 'admin') {
@@ -66,7 +86,6 @@ const sections = computed(() => {
           { title: 'โรงแรมและคอนโด', to: '/manage/hotels', color: '#ec4899' },
         ] },
         { title: 'อุปกรณ์ทั้งระบบ', icon: 'mdi-cctv', to: '/manage/devices', count: counts.value.offline },
-        { title: 'บัญชี Smart Life / Tuya', icon: 'mdi-cellphone-link', to: '/admin/tuya' },
       ] },
       { title: 'ขั้นที่ 4–5 · ลูกค้า', items: [
         { title: 'คำขอเปิดใช้งานลูกบ้าน', icon: 'mdi-account-check-outline', to: '/manage/activations', count: counts.value.activations, hot: true },
@@ -95,7 +114,7 @@ const tabs = computed(() => {
     ['ธุรกิจ', '/manage/companies'], ['อาคาร', '/manage/hotels'],
     ['อุปกรณ์', '/manage/devices'], ['ผู้ใช้', '/admin/users'], ['การเงิน', '/admin/billing']];
   if (role.value === 'developer') return [['โครงการ', '/manage/projects'], ['บ้าน', '/manage/houses'], ['อุปกรณ์', '/manage/devices'], ['คำขอเปิดใช้งาน', '/manage/activations'], ['บ้านของฉัน', '/']];
-  return [['บ้านของฉัน', '/'], ['แจ้งเตือน', '/inbox'], ['บัญชี', '/account']];
+  return [['บ้านของฉัน', '/'], ['แจ้งเตือน', '/inbox'], ...(ownsHouse.value ? [['ใบแจ้งหนี้', '/bills']] : []), ['บัญชี', '/account']];
 });
 // แท็บที่มี ?kind= (บริษัท/โรงงาน/โรงแรม/คอนโด): ต้องตรงทั้งหน้าและประเภท
 const tabActive = (to) => {
@@ -165,7 +184,7 @@ const initial = computed(() => (auth.user?.name || '?').replace(/^คุณ/, ''
   <v-app>
     <div class="bg-scene no-print" />
     <AppSidebar v-if="loggedIn && !bare" ref="sidebar" v-model:collapsed="collapsed" v-model:open="drawerOpen" :sections="sections" :mobile="mobile"
-      :dark="dark" :user="auth.user" :role-label="ROLE[role]" @toggle-theme="toggleTheme" @logout="logout" />
+      :dark="dark" :user="auth.user" :role-label="roleLabel" @toggle-theme="toggleTheme" @logout="logout" />
 
     <v-main>
       <div class="content" :class="{ 'has-bottomnav': bottomNav }" :style="{ paddingLeft: bare ? 0 : `${padLeft}px` }">
@@ -209,7 +228,7 @@ const initial = computed(() => (auth.user?.name || '?').replace(/^คุณ/, ''
               <template #activator="{ props }">
                 <div v-bind="props" class="userpill">
                   <div class="av online" style="width:34px;height:34px"><img v-if="avatarFor(auth.user)" :src="avatarFor(auth.user)" alt="" class="av-img" /><template v-else>{{ initial }}</template></div>
-                  <div v-if="mdAndUp" class="txt"><b>{{ auth.user?.name }}</b><small>{{ ROLE[role] }}</small></div>
+                  <div v-if="mdAndUp" class="txt"><b>{{ auth.user?.name }}</b><small>{{ roleLabel }}</small></div>
                   <v-icon v-if="mdAndUp" icon="mdi-chevron-down" size="18" class="muted" />
                 </div>
               </template>

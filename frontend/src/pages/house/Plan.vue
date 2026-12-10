@@ -16,7 +16,8 @@ onMounted(async () => { [sub.value, invoices.value] = await Promise.all([get(`/h
         <template v-if="sub">
           <div class="d-flex align-center ga-2"><div class="text-h5 font-weight-black">{{ sub.package }}</div><Chip :map="SUB_STATUS" :value="sub.status" /></div>
           <div class="text-h6 mt-1">{{ baht(sub.price_month) }} <span class="text-body-2" style="opacity:.6">/ เดือน (ก่อน VAT)</span></div>
-          <div class="text-body-2 mt-1" style="opacity:.7">รอบปัจจุบันถึง {{ date(sub.expires_at) }}</div>
+          <div class="text-body-2 mt-1" style="opacity:.7">เริ่มใช้ {{ date(sub.started_at) }} · รอบปัจจุบันถึง {{ date(sub.expires_at) }}</div>
+          <div v-if="sub.next_bill" class="text-body-2 mt-1"><v-icon icon="mdi-calendar-sync" size="16" color="primary" /> ออกบิลอัตโนมัติ ครั้งถัดไป <b>{{ date(sub.next_bill) }}</b></div>
           <v-list density="compact" bg-color="transparent" class="mt-2">
             <v-list-item v-for="f in sub.features" :key="f" prepend-icon="mdi-check-circle" :title="f" base-color="success" />
           </v-list>
@@ -30,7 +31,7 @@ onMounted(async () => { [sub.value, invoices.value] = await Promise.all([get(`/h
         <v-table density="comfortable">
           <thead><tr><th>เลขที่</th><th>งวด</th><th class="text-right">ยอดรวม</th><th>ครบกำหนด</th><th>สถานะ</th><th /></tr></thead>
           <tbody>
-            <tr v-for="i in invoices" :key="i.id"><td>{{ i.no }}</td><td>{{ period(i.period) }}</td><td class="text-right">{{ baht(i.total) }}</td><td>{{ date(i.due_date) }}</td><td><Chip :map="INV_STATUS" :value="i.status" /></td>
+            <tr v-for="i in invoices" :key="i.id"><td>{{ i.no }}<div v-if="i.kind === 'service'" class="text-caption" style="opacity:.65">{{ i.description }}</div></td><td>{{ period(i.period) }}</td><td class="text-right">{{ baht(i.total) }}</td><td>{{ date(i.due_date) }}</td><td><Chip :map="INV_STATUS" :value="i.status" /></td>
               <td><v-btn size="small" variant="text" icon="mdi-printer" :to="`/invoice/${i.id}`" title="ดู/พิมพ์" /></td></tr>
             <tr v-if="!invoices.length"><td colspan="6" class="text-center" style="opacity:.6">ยังไม่มีใบแจ้งหนี้</td></tr>
           </tbody>

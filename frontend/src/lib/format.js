@@ -37,6 +37,8 @@ export const DEVICE = {
   camera: ['กล้อง', 'mdi-cctv'], doorbell: ['กริ่งกล้อง', 'mdi-doorbell-video'], inverter: ['อินเวอร์เตอร์', 'mdi-solar-power-variant'],
   meter: ['มิเตอร์ไฟ', 'mdi-meter-electric'], hub: ['ฮับ', 'mdi-router-wireless'], sensor: ['เซนเซอร์', 'mdi-motion-sensor'],
   light: ['หลอดไฟ', 'mdi-lightbulb-outline'], switch: ['ปลั๊ก/สวิตช์', 'mdi-power-socket-eu'], lock: ['ล็อกประตู', 'mdi-lock-smart'], siren: ['ไซเรน', 'mdi-alarm-light-outline'],
+  ac: ['แอร์', 'mdi-air-conditioner'], fan: ['พัดลม', 'mdi-fan'], curtain: ['ม่านไฟฟ้า', 'mdi-curtains'],
+  pump: ['ปั๊มน้ำ', 'mdi-water-pump'], heater: ['เครื่องทำน้ำอุ่น', 'mdi-water-boiler'], gate: ['ประตูรั้วไฟฟ้า', 'mdi-gate'],
 };
 export const EVENT = {
   person_dwell: { icon: 'mdi-account-alert', color: '#ff5a5f' }, person: { icon: 'mdi-walk', color: '#6cb6ff' },

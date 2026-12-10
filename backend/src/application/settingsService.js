@@ -6,7 +6,7 @@ const SECRET = { line: ['channelSecret', 'channelToken'], push: ['privateKey'], 
 const INTERNAL = { report: ['lastPeriod'] }; // ระบบเขียนเอง แอดมินแก้ผ่านหน้าเว็บไม่ได้
 const mask = (v) => (v ? `••••${String(v).slice(-4)}` : '');
 const DEFAULTS = {
-  company: { name: 'บริษัท สมาร์ทโฮม ทรีอินวัน จำกัด', taxId: '', address: '', phone: '', email: '', bank: '' },
+  company: { name: 'บริษัท สมาร์ทโฮม ทรีอินวัน จำกัด', taxId: '', address: '', phone: '', email: '', bank: '', promptpay: '' },
   invoice: { dueDay: 15, vatPct: 7, prefix: 'INV', autoSend: true, remindDays: 3, repeatDays: 7 },
   email: { enabled: false, host: '', port: 587, secure: false, user: '', pass: '', from: '' },
   report: { enabled: false, recipients: '', day: 1, lastPeriod: '' },

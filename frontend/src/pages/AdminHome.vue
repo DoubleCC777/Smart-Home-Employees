@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { api } from '../api.js';
+import { useLiveDevices } from '../lib/realtime.js';
 
 const s = ref(null);
 const storage = ref(null);
@@ -16,6 +17,7 @@ const cards = [
   ['events24h', 'เหตุการณ์ใน 24 ชม.', 'mdi-bell-alert'],
   ['mrr', 'รายได้ประจำ (บาท/เดือน)', 'mdi-cash-multiple'],
 ];
+useLiveDevices(async () => { s.value = await api('/admin/stats'); });
 onMounted(async () => { s.value = await api('/admin/stats'); storage.value = (await api('/meta')).storage; });
 </script>
 

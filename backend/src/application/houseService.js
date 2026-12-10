@@ -1,5 +1,6 @@
 import { conflict, invalid, notFound } from '../domain/errors.js';
 import { PLATFORM } from '../domain/roles.js';
+import { nextBillDate } from '../domain/billingRules.js';
 
 const P_STATUS = ['planning', 'selling', 'handover', 'completed'];
 const H_STATUS = ['vacant', 'reserved', 'transferred', 'occupied'];
@@ -124,11 +125,15 @@ export function createHouseService({ repos, docs, access, audit, events, energy,
       await audit.log(user.id, 'house.update', houseId);
       return h;
     },
-    async removeHouse(user, houseId) {
+    /** ลบบ้าน: ต้องระบุเหตุผล (อย่างน้อย 5 ตัวอักษร) และเก็บไว้ในประวัติการใช้งาน (Audit log) */
+    async removeHouse(user, houseId, reason) {
       await access.requireManagerOfHouse(user, houseId);
+      const why = String(reason || '').trim().replace(/\s+/g, ' ').slice(0, 300);
+      if (why.length < 5) throw invalid('ระบุเหตุผลการลบบ้าน (อย่างน้อย 5 ตัวอักษร)');
+      const info = await projects.houseInfo(houseId);
       if (await memberships.countActive(houseId)) throw conflict('ลบไม่ได้: บ้านนี้มีผู้อยู่อาศัย');
       await projects.removeHouse(houseId);
-      await audit.log(user.id, 'house.delete', houseId);
+      await audit.log(user.id, 'house.delete', `${houseId} · บ้าน ${info?.unit_no || '-'}${info?.project ? ` (${info.project})` : ''} · เหตุผล: ${why}`);
       return { ok: true };
     },
     /**
@@ -165,7 +170,7 @@ export function createHouseService({ repos, docs, access, audit, events, energy,
         ...h,
         owner: await projects.houseOwner(houseId),
         members: await memberships.countActive(houseId),
-        subscription: await billing.getSubscription(houseId),
+        subscription: await (async () => { const s = await billing.getSubscription(houseId); return s && { ...s, next_bill: s.status === 'active' && Number(s.price_month) > 0 ? nextBillDate(s.started_at) : null }; })(),
         devices: await devices.list(houseId),
         invoices: (await billing.searchInvoices({ houseId, size: 12 })).items,
         invitations: await invitations.listActive(houseId),

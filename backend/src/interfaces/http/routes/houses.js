@@ -26,7 +26,7 @@ export function registerHouseRoutes(app, { services }) {
   app.get('/manage/houses', a, (req) => houses.searchHouses(req.user, req.query));
   app.get('/manage/houses/:id', a, (req) => houses.houseAdminDetail(req.user, req.params.id));
   app.put('/manage/houses/:id', a, (req) => houses.updateHouse(req.user, req.params.id, req.body));
-  app.delete('/manage/houses/:id', a, (req) => houses.removeHouse(req.user, req.params.id));
+  app.delete('/manage/houses/:id', a, (req) => houses.removeHouse(req.user, req.params.id, req.body?.reason));
 
   // บ้านของฉัน
   app.get('/me/houses', a, (req) => houses.myHouses(req.user));
@@ -35,13 +35,18 @@ export function registerHouseRoutes(app, { services }) {
   app.get('/houses/:id/dashboard', a, (req) => houses.dashboard(req.user, req.params.id));
 
   // เชิญด้วย QR / สมาชิก
-  app.post('/houses/:id/invitations', a, (req) => invitations.create(req.user, req.params.id, req.body));
+  // บัญชีพนักงาน (แอดมิน/นิติบุคคล) ทำรายการสมาชิกต้องยืนยัน PIN (เฮดเดอร์ X-Confirm-Pin) · เจ้าของบ้านทั่วไปใช้ได้เหมือนเดิม
+  const staffPin = async (req) => {
+    const pin = req.headers['x-confirm-pin'];
+    if (pin !== undefined || ['admin', 'developer'].includes(req.user?.role)) await auth.verifyPin(req.user, pin);
+  };
+  app.post('/houses/:id/invitations', { ...a, ...limit(20) }, async (req) => { await staffPin(req); return invitations.create(req.user, req.params.id, req.body); });
   app.get('/houses/:id/invitations', a, (req) => invitations.listInvites(req.user, req.params.id));
-  app.delete('/houses/:id/invitations/:inviteId', a, (req) => invitations.revokeInvite(req.user, req.params.id, req.params.inviteId));
+  app.delete('/houses/:id/invitations/:inviteId', { ...a, ...limit(20) }, async (req) => { await staffPin(req); return invitations.revokeInvite(req.user, req.params.id, req.params.inviteId); });
   app.post('/invitations/redeem', { ...a, ...limit(10) }, (req) => invitations.redeem(req.user, req.body?.token));
   app.get('/houses/:id/members', a, (req) => invitations.listMembers(req.user, req.params.id));
-  app.post('/memberships/:id/role', a, (req) => invitations.setMemberRole(req.user, req.params.id, req.body?.role));
-  app.post('/memberships/:id/:action', a, (req) => invitations.setStatus(req.user, req.params.id, req.params.action));
+  app.post('/memberships/:id/role', { ...a, ...limit(20) }, async (req) => { await staffPin(req); return invitations.setMemberRole(req.user, req.params.id, req.body?.role); });
+  app.post('/memberships/:id/:action', { ...a, ...limit(20) }, async (req) => { await staffPin(req); return invitations.setStatus(req.user, req.params.id, req.params.action); });
 
   // Geofence / โหมดบ้าน
   app.get('/houses/:id/geofence', a, (req) => geofence.get(req.user, req.params.id));

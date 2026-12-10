@@ -5,12 +5,14 @@ import { get, isAdmin } from '../../api.js';
 import { DEVICE, ago, dateTime } from '../../lib/format.js';
 import { useServerTable } from '../../lib/useServerTable.js';
 import PageHead from '../../components/PageHead.vue';
+import { useLiveDevices } from '../../lib/realtime.js';
 
 const router = useRouter();
 const projects = ref([]);
 const filters = ref({ q: '', kind: null, status: null, projectId: null });
 const t = useServerTable('/manage/devices', filters, { size: 10 }); // เปิดหน้ามาแสดง 10 รายการเสมอ
 const ready = ref(false);
+useLiveDevices(() => { if (ready.value) t.load(); }); // อุปกรณ์บ้านไหนเปลี่ยนก็อัปเดตทันที
 onMounted(async () => {
   projects.value = await get('/projects');
   if (!isAdmin() && projects.value.length) filters.value.projectId = projects.value[0].id; // นิติบุคคลต้องเลือกโครงการ

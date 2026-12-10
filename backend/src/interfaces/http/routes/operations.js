@@ -8,7 +8,9 @@ export function registerOperationRoutes(app, { services }) {
   app.post('/houses/:id/devices', a, (req) => devices.add(req.user, req.params.id, req.body));
   app.put('/devices/:id', a, (req) => devices.update(req.user, req.params.id, req.body));
   app.post('/devices/:id/heartbeat', a, (req) => devices.heartbeat(req.user, req.params.id));
-  app.delete('/devices/:id', a, (req) => devices.remove(req.user, req.params.id));
+  app.post('/devices/:id/connect', a, (req) => devices.connect(req.user, req.params.id)); // ตรวจการเชื่อมต่อหลังเพิ่มอุปกรณ์
+  // ลบอุปกรณ์ (เว็บพนักงาน/เจ้าของบ้าน) ต้องยืนยันด้วย PIN ทุกครั้ง · เว็บลูกบ้านใช้ /resident/devices/:id แยกต่างหาก
+  app.delete('/devices/:id', { ...a, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => { await auth.verifyPin(req.user, req.headers['x-confirm-pin']); return devices.remove(req.user, req.params.id); });
   // ควบคุมอุปกรณ์ (เปิด/ปิด ล็อก/ปลดล็อก) + คิวคำสั่งสำหรับฮับของบ้าน
   app.get('/device-controls', a, () => Object.fromEntries(Object.entries(devices.controls).map(([k, v]) => [k, Object.keys(v)])));
   app.post('/devices/:id/command', { ...a, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, (req) => devices.control(req.user, req.params.id, req.body?.action));
@@ -31,6 +33,7 @@ export function registerOperationRoutes(app, { services }) {
   app.get('/houses/:id/subscription', a, (req) => billing.subscription(req.user, req.params.id));
   app.put('/houses/:id/subscription', a, (req) => billing.setSubscription(req.user, req.params.id, req.body));
   app.get('/houses/:id/invoices', a, (req) => billing.houseInvoices(req.user, req.params.id));
+  app.get('/me/invoices', a, (req) => billing.myInvoices(req.user)); // ใบแจ้งหนี้ของบ้านที่ฉันเป็นเจ้าของ
   app.get('/invoices/:id', a, (req) => billing.detail(req.user, req.params.id));
 
   // พลังงานและค่าไฟ

@@ -47,6 +47,8 @@ export function createJobs({ services, repos, docs, settings, config }) {
       every(30e3, 'integrations-poll', async () => { await services.integrations?.pollAll(); }, 20_000);
       every(24 * 3600e3, 'resident-commands-purge', async () => { await services.residentControl?.purge(); }, 120_000);
       every(6 * 3600e3, 'media-purge', async () => { const n = await services.media.purgeExpired(); if (n) console.log(`[media] ลบไฟล์หมดอายุ ${n} ไฟล์`); }, 30_000);
+      // ออกบิลค่าแพ็กเกจทุกเดือนตามวันที่เริ่มใช้แพ็กเกจของแต่ละบ้าน
+      every(3600e3, 'invoice-cycle', async () => { const r = await services.billing.runCycle(); if (r.length) console.log(`[billing] ออกบิลตามรอบ ${r.length} ใบ: ${r.join(', ')}`); }, 20_000);
       every(3600e3, 'invoice-overdue', async () => { const r = await services.billing.markOverdue(); if (r.length) console.log(`[billing] ค้างชำระ ${r.length} ใบ`); });
       // แจ้งใบแจ้งหนี้ให้ลูกค้า (ใหม่/ใกล้ครบกำหนด/เกินกำหนด) · รายงานรายเดือนถึงแอดมิน · สำรองข้อมูลรายวัน
       every(3600e3, 'invoice-notify', async () => { const r = await services.invoiceNotify.run(); if (r.sent || r.reminded || r.overdue) console.log(`[billing] แจ้งใบแจ้งหนี้: ใหม่ ${r.sent} · ใกล้ครบ ${r.reminded} · เกินกำหนด ${r.overdue}`); }, 60_000);

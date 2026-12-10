@@ -18,7 +18,7 @@ onMounted(async () => { try { inv.value = await get(`/invoices/${useRoute().para
     <div class="d-flex justify-space-between align-start">
       <div><div class="inv-brand">{{ inv.company.name }}</div><div class="inv-muted">{{ inv.company.address }}</div>
         <div class="inv-muted">โทร {{ inv.company.phone }} · {{ inv.company.email }}</div><div v-if="inv.company.taxId" class="inv-muted">เลขประจำตัวผู้เสียภาษี {{ inv.company.taxId }}</div></div>
-      <div class="text-right"><div class="inv-title">ใบแจ้งหนี้</div><div>เลขที่ <b>{{ inv.no }}</b></div><div>งวด {{ period(inv.period) }}</div>
+      <div class="text-right"><div class="inv-title">{{ inv.status === 'paid' ? 'ใบเสร็จรับเงิน' : 'ใบแจ้งหนี้' }}</div><div>เลขที่ <b>{{ inv.no }}</b></div><div>งวด {{ period(inv.period) }}</div>
         <div class="inv-status" :class="inv.status">{{ INV_STATUS[inv.status][0] }}</div></div>
     </div>
     <div class="inv-box mt-6">
@@ -29,7 +29,7 @@ onMounted(async () => { try { inv.value = await get(`/invoices/${useRoute().para
     </div>
     <table class="inv-table mt-6">
       <thead><tr><th>รายการ</th><th class="text-right">จำนวนเงิน (บาท)</th></tr></thead>
-      <tbody><tr><td>ค่าบริการระบบ Smart Home 3 in 1 แพ็กเกจ {{ inv.package_name }} ประจำเดือน {{ period(inv.period) }}</td><td class="text-right">{{ baht(inv.amount).slice(1) }}</td></tr></tbody>
+      <tbody><tr><td>{{ inv.kind === 'service' ? inv.description : `ค่าบริการระบบ Smart Home 3 in 1 แพ็กเกจ ${inv.package_name} ประจำเดือน ${period(inv.period)}` }}<div v-if="inv.note" class="inv-muted">{{ inv.note }}</div></td><td class="text-right">{{ baht(inv.amount).slice(1) }}</td></tr></tbody>
       <tfoot>
         <tr><td class="text-right">รวมก่อนภาษี</td><td class="text-right">{{ baht(inv.amount).slice(1) }}</td></tr>
         <tr><td class="text-right">ภาษีมูลค่าเพิ่ม</td><td class="text-right">{{ baht(inv.vat).slice(1) }}</td></tr>
@@ -40,12 +40,34 @@ onMounted(async () => { try { inv.value = await get(`/invoices/${useRoute().para
       <div><div>ครบกำหนดชำระ <b>{{ date(inv.due_date) }}</b></div><div v-if="inv.company.bank" class="inv-muted">ชำระโดยโอนเข้าบัญชี {{ inv.company.bank }}</div></div>
       <div v-if="inv.status === 'paid'" class="text-right"><div>ชำระแล้วเมื่อ {{ date(inv.paid_at) }}</div><div class="inv-muted">{{ PAY_METHOD[inv.pay_method] }} {{ inv.pay_ref || '' }}</div></div>
     </div>
+    <!-- สแกนจ่ายด้วยแอปธนาคาร (Thai QR / พร้อมเพย์) ล็อกยอดตามใบนี้ -->
+    <div v-if="inv.pay_qr" class="inv-pay mt-6">
+      <div class="inv-qr">
+        <div class="pp-head">PromptPay · พร้อมเพย์</div>
+        <img :src="inv.pay_qr.image" width="168" height="168" alt="QR พร้อมเพย์สำหรับชำระเงิน" />
+        <div v-if="inv.pay_qr.sample" class="pp-sample">ตัวอย่าง — ห้ามโอนจริง</div>
+      </div>
+      <div>
+        <div class="font-weight-bold" style="font-size:16px">สแกนเพื่อชำระเงิน</div>
+        <div class="inv-muted mt-1">เปิดแอปธนาคารใดก็ได้ → สแกน/จ่ายบิล → สแกนคิวอาร์นี้ ยอดเงินขึ้นให้อัตโนมัติ</div>
+        <div class="mt-3">ยอดชำระ <b style="font-size:18px">{{ baht(inv.pay_qr.amount) }}</b></div>
+        <div class="inv-muted">ผู้รับเงิน {{ inv.company.name }} · พร้อมเพย์ {{ inv.pay_qr.account }}</div>
+        <div class="inv-muted">ชำระแล้วโปรดเก็บสลิปไว้ หรือส่งให้นิติบุคคล/ผู้ให้บริการ เพื่อยืนยันการชำระ</div>
+        <div v-if="inv.pay_qr.sample" class="pp-note mt-2">คิวอาร์นี้สร้างจากรหัสตัวอย่าง เพราะยังไม่ได้ตั้ง "รหัสพร้อมเพย์" ในหน้าตั้งค่าระบบ → ข้อมูลบริษัท</div>
+      </div>
+    </div>
     <div class="inv-muted mt-10 text-center">เอกสารนี้ออกโดยระบบอิเล็กทรอนิกส์</div>
   </div>
 </template>
 <style scoped>
 .invoice { background: #fff; color: #1a1a1a; max-width: 860px; margin: 0 auto 40px; padding: 48px; border-radius: 8px; font-size: 14px; }
 .invoice * { color: inherit; }
+.inv-pay { display: flex; gap: 24px; align-items: center; border: 1px solid #e5e5e5; border-radius: 10px; padding: 16px 20px; break-inside: avoid; }
+.inv-qr { text-align: center; flex: none; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden; }
+.inv-qr img { display: block; margin: 6px auto; }
+.pp-head { background: #113566; color: #fff !important; font-weight: 700; font-size: 12px; padding: 6px 10px; letter-spacing: .3px; }
+.pp-sample { background: #c62828; color: #fff !important; font-size: 11px; font-weight: 700; padding: 3px 6px; }
+.pp-note { font-size: 12px; color: #b45309 !important; }
 .inv-brand { font-size: 20px; font-weight: 800; }
 .inv-title { font-size: 26px; font-weight: 800; color: #ff6a3d !important; }
 .inv-muted { color: #666 !important; font-size: 13px; }

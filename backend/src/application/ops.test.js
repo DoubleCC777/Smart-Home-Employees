@@ -84,9 +84,9 @@ test('ส่งไม่สำเร็จทุกช่องทาง -> ไ�
 });
 
 // ---------------------------------------------------------------- ควบคุมอุปกรณ์
-function deviceSetup({ role = 'owner', status = 'online', kind = 'lock', demo = true } = {}) {
-  const dev = { id: 'd1', house_id: 'h1', kind, name: 'ล็อกประตู', status, state: {} };
-  const created = []; const recorded = []; let state = null;
+function deviceSetup({ role = 'owner', status = 'online', kind = 'lock', demo = true, devState = {} } = {}) {
+  const dev = { id: 'd1', house_id: 'h1', kind, name: 'ล็อกประตู', status, state: devState };
+  const created = []; const recorded = []; let state = null; let power = null;
   const cmds = new Map();
   const commands = {
     create: async (c) => { const r = { id: `c${cmds.size + 1}`, status: 'pending', ...c }; cmds.set(r.id, r); return r; },
@@ -94,12 +94,12 @@ function deviceSetup({ role = 'owner', status = 'online', kind = 'lock', demo = 
     findById: async (id) => cmds.get(id), setState: async (id, s) => { state = s; }, pending: async () => [], expireOld: async () => {}, recent: async () => [],
   };
   const svc = createDeviceService({
-    devices: { findById: async () => ({ ...dev }) },
+    devices: { findById: async () => ({ ...dev }), setPower: async (_id, on) => { power = on ? 'online' : 'offline'; } },
     billing: {}, audit: noAudit, events: { record: async (...a) => recorded.push(a) }, commands,
     access: { requireResident: async () => { if (role === 'guest') throw Object.assign(new Error('forbidden'), { status: 403 }); return role; } },
     settings: { get: async () => ({ demoMode: demo }) }, users: { findById: async () => ({ name: 'สมชาย' }) },
   });
-  return { svc, recorded, getState: () => state, created };
+  return { svc, recorded, getState: () => state, getPower: () => power, created };
 }
 test('สั่งล็อกประตู: สำเร็จทันทีในโหมดเดโม อัปเดตสถานะ และบันทึกเหตุการณ์ให้สมาชิกอื่นเห็น', async () => {
   const { svc, recorded, getState } = deviceSetup();
@@ -110,7 +110,8 @@ test('สั่งล็อกประตู: สำเร็จทันที
 test('สั่งอุปกรณ์: โหมดจริงเข้าคิว pending · ผู้เข้าชั่วคราวสั่งไม่ได้ · ออฟไลน์/คำสั่งผิด/ชนิดที่สั่งไม่ได้ถูกปฏิเสธ', async () => {
   assert.equal((await deviceSetup({ demo: false }).svc.control({ id: 'u1' }, 'd1', 'lock')).status, 'pending');
   await assert.rejects(deviceSetup({ role: 'guest' }).svc.control({ id: 'u1' }, 'd1', 'lock'), (e) => e.status === 403);
-  await assert.rejects(deviceSetup({ status: 'offline' }).svc.control({ id: 'u1' }, 'd1', 'lock'), (e) => e.status === 409);
+  // ล็อกอยู่แต่ติดต่อไม่ได้ = ออฟไลน์จริง สั่งไม่ได้
+  await assert.rejects(deviceSetup({ status: 'offline', devState: { locked: true } }).svc.control({ id: 'u1' }, 'd1', 'unlock'), (e) => e.status === 409);
   await assert.rejects(deviceSetup().svc.control({ id: 'u1' }, 'd1', 'on'), (e) => e.status === 400); // ล็อกไม่มีคำสั่ง on
   await assert.rejects(deviceSetup({ kind: 'camera' }).svc.control({ id: 'u1' }, 'd1', 'on'), (e) => e.status === 400);
 });
@@ -121,6 +122,23 @@ test('เอเจนต์ยืนยันผลคำสั่ง: ok อั
   assert.deepEqual(getState(), { on: true });
   const again = await svc.ackCommand({ id: 'u1' }, c.id, { ok: false, message: 'x' });
   assert.equal(again.status, 'done');
+});
+test('สั่งปิดไฟ = ออฟไลน์ · สั่งเปิด = ออนไลน์ · ไฟที่ถูกปิดไว้ (ออฟไลน์) ยังสั่งเปิดกลับได้ แต่สั่งปิดซ้ำไม่ได้', async () => {
+  const off = deviceSetup({ kind: 'light' });
+  await off.svc.control({ id: 'u1' }, 'd1', 'off');
+  assert.equal(off.getPower(), 'offline');
+  const back = deviceSetup({ kind: 'light', status: 'offline', devState: { on: false } });
+  assert.equal((await back.svc.control({ id: 'u1' }, 'd1', 'on')).status, 'done');
+  assert.equal(back.getPower(), 'online');
+  await assert.rejects(deviceSetup({ kind: 'light', status: 'offline', devState: { on: false } }).svc.control({ id: 'u1' }, 'd1', 'off'), (e) => e.status === 409);
+  await assert.rejects(deviceSetup({ kind: 'light', status: 'offline', devState: { on: true } }).svc.control({ id: 'u1' }, 'd1', 'on'), (e) => e.status === 409);
+});
+test('กลอนประตู: ล็อก (ประตูปิด) = ออนไลน์ · ปลดล็อก = ออฟไลน์ · ประตูไม่ได้ล็อก (ออฟไลน์) ยังสั่งล็อกได้ แต่สั่งปลดล็อกซ้ำไม่ได้', async () => {
+  const lock = deviceSetup(); await lock.svc.control({ id: 'u1' }, 'd1', 'lock'); assert.equal(lock.getPower(), 'online');
+  const open = deviceSetup(); await open.svc.control({ id: 'u1' }, 'd1', 'unlock'); assert.equal(open.getPower(), 'offline');
+  const back = deviceSetup({ status: 'offline', devState: { locked: false } });
+  assert.equal((await back.svc.control({ id: 'u1' }, 'd1', 'lock')).status, 'done'); assert.equal(back.getPower(), 'online');
+  await assert.rejects(deviceSetup({ status: 'offline', devState: { locked: false } }).svc.control({ id: 'u1' }, 'd1', 'unlock'), (e) => e.status === 409);
 });
 
 // ---------------------------------------------------------------- PDPA

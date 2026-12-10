@@ -48,6 +48,7 @@ export function registerAdminRoutes(app, { services }) {
   app.get('/admin/invoices', a, (req) => billing.search(req.user, req.query));
   app.get('/admin/invoices/summary', a, (req) => billing.summary(req.user, req.query));
   app.post('/admin/invoices/generate', a, (req) => billing.generate(req.user, req.body));
+  app.post('/admin/houses/:id/invoices', a, (req) => billing.createOne(req.user, req.params.id, req.body)); // ออกใบแจ้งหนี้/ใบเสร็จให้บ้านหลังเดียว
   app.post('/admin/invoices/:id/status', a, (req) => billing.setStatus(req.user, req.params.id, req.body));
 
   // แจ้งเตือน

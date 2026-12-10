@@ -16,6 +16,7 @@ export function createResidentHouseholdService({ household, memberships, billing
       const houseId = String(q?.house_id || '');
       if (!UUID_RE.test(houseId)) throw invalid('ต้องระบุ house_id');
       await access.requireOwner(user, houseId);
+      if (!(await memberships.countOwners(houseId))) throw invalid('บ้านนี้ยังไม่มีเจ้าของบ้าน — ต้องส่งมอบบ้านให้เจ้าของบ้านก่อน');
       if (!['member', 'guest'].includes(role)) throw invalid('สิทธิ์ต้องเป็น สมาชิก หรือ ผู้เข้าชั่วคราว');
       const p = normalizePhone(phone);
       if (!p) throw invalid('กรอกเบอร์มือถือ 10 หลัก');

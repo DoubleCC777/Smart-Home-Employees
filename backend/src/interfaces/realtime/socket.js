@@ -24,9 +24,11 @@ export function attachSocket(app, { tokens, auth, access, bus, config }) {
   });
 
   io.on('connection', (socket) => {
+    // พนักงาน (แอดมิน/นิติบุคคล) รับการเปลี่ยนแปลงอุปกรณ์ของทุกบ้าน (ข้อมูลแค่ id/สถานะ ไม่มีภาพ/ตำแหน่ง)
+    if (['admin', 'developer'].includes(socket.data.user?.role)) socket.join('staff');
     socket.on('house:join', async (houseId, cb) => {
       try {
-        await access.requireMember(socket.data.user, String(houseId || ''));
+        await access.requireAccess(socket.data.user, String(houseId || '')); // สมาชิกบ้าน หรือผู้ดูแลบ้านนี้
         for (const r of socket.rooms) if (r.startsWith('house:')) socket.leave(r);
         socket.join(`house:${houseId}`);
         cb?.({ ok: true });
